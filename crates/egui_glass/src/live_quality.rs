@@ -20,9 +20,14 @@ impl LiveBackdropQuality {
         }
     }
 
-    pub(crate) fn screen(self, screen: &egui_wgpu::ScreenDescriptor) -> egui_wgpu::ScreenDescriptor {
+    pub(crate) fn screen(
+        self,
+        screen: &egui_wgpu::ScreenDescriptor,
+    ) -> egui_wgpu::ScreenDescriptor {
         egui_wgpu::ScreenDescriptor {
-            size_in_pixels: screen.size_in_pixels.map(|size| (size as f32 * self.scale()).ceil() as u32),
+            size_in_pixels: screen
+                .size_in_pixels
+                .map(|size| (size as f32 * self.scale()).ceil() as u32),
             pixels_per_point: screen.pixels_per_point * self.scale(),
         }
     }
@@ -34,7 +39,10 @@ mod tests {
 
     #[test]
     fn quality_scales_physical_resolution_and_pixel_density() {
-        let screen = egui_wgpu::ScreenDescriptor { size_in_pixels: [2560, 1440], pixels_per_point: 2.0 };
+        let screen = egui_wgpu::ScreenDescriptor {
+            size_in_pixels: [2560, 1440],
+            pixels_per_point: 2.0,
+        };
         for (quality, size, density) in [
             (LiveBackdropQuality::Full, [2560, 1440], 2.0),
             (LiveBackdropQuality::Balanced, [1920, 1080], 1.5),
@@ -50,8 +58,16 @@ mod tests {
     #[test]
     fn odd_and_tiny_targets_round_up_without_zero_allocations() {
         for (input, expected) in [([801, 603], [401, 302]), ([1, 1], [1, 1]), ([0, 0], [0, 0])] {
-            let screen = egui_wgpu::ScreenDescriptor { size_in_pixels: input, pixels_per_point: 1.25 };
-            assert_eq!(LiveBackdropQuality::Performance.screen(&screen).size_in_pixels, expected);
+            let screen = egui_wgpu::ScreenDescriptor {
+                size_in_pixels: input,
+                pixels_per_point: 1.25,
+            };
+            assert_eq!(
+                LiveBackdropQuality::Performance
+                    .screen(&screen)
+                    .size_in_pixels,
+                expected
+            );
         }
     }
 }

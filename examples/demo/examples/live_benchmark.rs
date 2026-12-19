@@ -9,7 +9,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut gpu = pollster::block_on(headless::Harness::new())?;
     for (size, ppp) in [([801, 603], 1.25), ([1280, 720], 1.0), ([2560, 1440], 2.0)] {
         gpu.resize(size, ppp);
-        for quality in [Some(Full), Some(Performance), None, Some(Balanced), Some(Full)] {
+        for quality in [
+            Some(Full),
+            Some(Performance),
+            None,
+            Some(Balanced),
+            Some(Full),
+        ] {
             gpu.frame(quality, 1, true)?;
             gpu.verify_landmarks()?;
         }
@@ -20,7 +26,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         gpu.resize(size, ppp);
         for glass in [1, 16] {
             for quality in [None, Some(Full), Some(Balanced), Some(Performance)] {
-                for _ in 0..20 { gpu.frame(quality, glass, false)?; }
+                for _ in 0..20 {
+                    gpu.frame(quality, glass, false)?;
+                }
                 let mut layout = Vec::new();
                 let mut total = Vec::new();
                 for _ in 0..100 {
@@ -30,7 +38,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 layout.sort_by(f64::total_cmp);
                 total.sort_by(f64::total_cmp);
-                println!("{}x{},{ppp},{glass},{quality:?},{:.3},{:.3},{:.3}", size[0], size[1], layout[49], total[49], total[94]);
+                println!(
+                    "{}x{},{ppp},{glass},{quality:?},{:.3},{:.3},{:.3}",
+                    size[0], size[1], layout[49], total[49], total[94]
+                );
             }
         }
     }

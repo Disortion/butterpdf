@@ -1,13 +1,30 @@
 use egui::{accesskit, Context, Event, Key, Modifiers, RawInput, Response};
 use egui_glass::GlassSlider;
 
-fn frame(ctx: &Context, value: &mut f32, events: Vec<Event>, enabled: bool) -> (egui::FullOutput, Response) {
+fn frame(
+    ctx: &Context,
+    value: &mut f32,
+    events: Vec<Event>,
+    enabled: bool,
+) -> (egui::FullOutput, Response) {
     let mut response = None;
-    let mut output = ctx.run_ui(RawInput { events, ..Default::default() }, |ui| {
-        ui.add_enabled_ui(enabled, |ui| {
-            response = Some(GlassSlider::new(value, 0.0..=100.0).text("Volume").step_by(1.0).width(240.0).show(ui));
-        });
-    });
+    let mut output = ctx.run_ui(
+        RawInput {
+            events,
+            ..Default::default()
+        },
+        |ui| {
+            ui.add_enabled_ui(enabled, |ui| {
+                response = Some(
+                    GlassSlider::new(value, 0.0..=100.0)
+                        .text("Volume")
+                        .step_by(1.0)
+                        .width(240.0)
+                        .show(ui),
+                );
+            });
+        },
+    );
     output.textures_delta.clear();
     (output, response.unwrap())
 }
@@ -18,7 +35,11 @@ fn exposes_a_named_slider_with_value_and_bounds() {
     ctx.enable_accesskit();
     let (output, _) = frame(&ctx, &mut 40.0, vec![], true);
     let update = output.platform_output.accesskit_update.unwrap();
-    let (_, node) = update.nodes.iter().find(|(_, node)| node.role() == accesskit::Role::Slider).unwrap();
+    let (_, node) = update
+        .nodes
+        .iter()
+        .find(|(_, node)| node.role() == accesskit::Role::Slider)
+        .unwrap();
     assert_eq!(node.label(), Some("Volume"));
     assert_eq!(node.numeric_value(), Some(40.0));
     assert_eq!(node.min_numeric_value(), Some(0.0));
@@ -31,7 +52,13 @@ fn arrow_key_changes_value_and_reports_changed() {
     let mut value = 40.0;
     let (_, response) = frame(&ctx, &mut value, vec![], true);
     response.request_focus();
-    let key = Event::Key { key: Key::ArrowRight, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE };
+    let key = Event::Key {
+        key: Key::ArrowRight,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
     let (_, response) = frame(&ctx, &mut value, vec![key], true);
     assert_eq!(value, 41.0);
     assert!(response.changed());
@@ -44,9 +71,15 @@ fn pointer_drag_changes_value_but_disabled_slider_does_not() {
         let mut value = 40.0;
         let (_, response) = frame(&ctx, &mut value, vec![], enabled);
         let point = egui::pos2(response.rect.right() - 2.0, response.rect.bottom() - 16.0);
-        let events = vec![Event::PointerMoved(point), Event::PointerButton {
-            pos: point, button: egui::PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE,
-        }];
+        let events = vec![
+            Event::PointerMoved(point),
+            Event::PointerButton {
+                pos: point,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: Modifiers::NONE,
+            },
+        ];
         let (_, response) = frame(&ctx, &mut value, events, enabled);
         if enabled {
             assert!(value > 90.0);
@@ -72,16 +105,27 @@ fn fixed_and_reversed_ranges_keep_the_thumb_inside_the_track() {
         let ctx = Context::default();
         let mut track = None;
         let mut output = ctx.run_ui(RawInput::default(), |ui| {
-            track = Some(GlassSlider::new(&mut value, range.clone()).width(240.0).show(ui).rect);
+            track = Some(
+                GlassSlider::new(&mut value, range.clone())
+                    .width(240.0)
+                    .show(ui)
+                    .rect,
+            );
         });
         output.textures_delta.clear();
-        let thumb = output.shapes.iter().find_map(|shape| match &shape.shape {
-            egui::Shape::Callback(callback) => Some(callback.rect),
-            _ => None,
-        }).expect("enabled slider paints a GPU glass thumb");
+        let thumb = output
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                egui::Shape::Callback(callback) => Some(callback.rect),
+                _ => None,
+            })
+            .expect("enabled slider paints a GPU glass thumb");
         assert!(thumb.is_finite());
         assert!(track.unwrap().contains(thumb.center()));
-        if *range.start() == *range.end() { assert_eq!(value, 5.0); }
+        if *range.start() == *range.end() {
+            assert_eq!(value, 5.0);
+        }
     }
 }
 
@@ -92,7 +136,11 @@ fn numeric_editor_updates_the_same_value() {
     let mut value = 40.0;
     let (output, _) = frame(&ctx, &mut value, vec![], true);
     let update = output.platform_output.accesskit_update.unwrap();
-    let (id, _) = update.nodes.iter().find(|(_, node)| node.role() == accesskit::Role::SpinButton).unwrap();
+    let (id, _) = update
+        .nodes
+        .iter()
+        .find(|(_, node)| node.role() == accesskit::Role::SpinButton)
+        .unwrap();
     let event = Event::AccessKitActionRequest(accesskit::ActionRequest {
         action: accesskit::Action::SetValue,
         target_tree: accesskit::TreeId::ROOT,

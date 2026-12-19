@@ -33,9 +33,9 @@ struct Uniforms {
     light_dir: [f32; 2],
     max_lod: f32,
     backdrop_scale: f32,
-    corner_a: [f32; 4], // p, a, b, c
-    corner_b: [f32; 4], // d, r, theta3, 0
-    fill: [f32; 4],     // colour outside the backdrop rect
+    corner_a: [f32; 4],   // p, a, b, c
+    corner_b: [f32; 4],   // d, r, theta3, 0
+    fill: [f32; 4],       // colour outside the backdrop rect
     shadow_geo: [f32; 4], // offset, spread, opacity, 0
 }
 
@@ -100,7 +100,9 @@ impl GlassResources {
                     ty: wgpu::BindingType::Buffer {
                         ty: wgpu::BufferBindingType::Uniform,
                         has_dynamic_offset: true,
-                        min_binding_size: wgpu::BufferSize::new(std::mem::size_of::<Uniforms>() as u64),
+                        min_binding_size: wgpu::BufferSize::new(
+                            std::mem::size_of::<Uniforms>() as u64
+                        ),
                     },
                     count: None,
                 },
@@ -130,7 +132,12 @@ impl GlassResources {
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("egui_glass"),
             layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs_main"), buffers: &[], compilation_options: Default::default() },
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                buffers: &[],
+                compilation_options: Default::default(),
+            },
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
                 entry_point: Some("fs_main"),
@@ -143,7 +150,10 @@ impl GlassResources {
             }),
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: None,
-            multisample: wgpu::MultisampleState { count: msaa_samples.max(1), ..Default::default() },
+            multisample: wgpu::MultisampleState {
+                count: msaa_samples.max(1),
+                ..Default::default()
+            },
             multiview_mask: None,
             cache: None,
         });
@@ -161,7 +171,11 @@ impl GlassResources {
             &render_state.queue,
             &wgpu::TextureDescriptor {
                 label: Some("egui_glass_placeholder"),
-                size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
+                size: wgpu::Extent3d {
+                    width: 1,
+                    height: 1,
+                    depth_or_array_layers: 1,
+                },
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
@@ -174,7 +188,8 @@ impl GlassResources {
         );
         let backdrop_view = placeholder.create_view(&Default::default());
         let uniforms = Self::create_uniforms(device, INITIAL_SLOTS);
-        let bind_group = Self::create_bind_group(device, &layout, &uniforms, &backdrop_view, &sampler);
+        let bind_group =
+            Self::create_bind_group(device, &layout, &uniforms, &backdrop_view, &sampler);
         Self {
             mipgen: std::sync::Arc::new(MipGen::new(device)),
             pipeline,
@@ -199,7 +214,9 @@ impl GlassResources {
         device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("egui_glass_uniforms"),
             size: SLOT_SIZE * slots as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC,
+            usage: wgpu::BufferUsages::UNIFORM
+                | wgpu::BufferUsages::COPY_DST
+                | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         })
     }
@@ -223,21 +240,44 @@ impl GlassResources {
                         size: wgpu::BufferSize::new(std::mem::size_of::<Uniforms>() as u64),
                     }),
                 },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(view) },
-                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(sampler) },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
             ],
         })
     }
 
-    pub(crate) fn set_backdrop(&mut self, device: &wgpu::Device, view: wgpu::TextureView, mip_levels: u32) {
+    pub(crate) fn set_backdrop(
+        &mut self,
+        device: &wgpu::Device,
+        view: wgpu::TextureView,
+        mip_levels: u32,
+    ) {
         self.backdrop_view = view;
         self.max_lod = mip_levels.saturating_sub(1) as f32;
-        self.bind_group = Self::create_bind_group(device, &self.layout, &self.uniforms, &self.backdrop_view, &self.sampler);
+        self.bind_group = Self::create_bind_group(
+            device,
+            &self.layout,
+            &self.uniforms,
+            &self.backdrop_view,
+            &self.sampler,
+        );
         self.bound_live = None;
     }
 
     /// Use an off-screen render as the backdrop for the glass prepared after this call.
-    pub(crate) fn set_live_backdrop(&mut self, view: wgpu::TextureView, mip_levels: u32, live_frame: u64, scale: f32) {
+    pub(crate) fn set_live_backdrop(
+        &mut self,
+        view: wgpu::TextureView,
+        mip_levels: u32,
+        live_frame: u64,
+        scale: f32,
+    ) {
         self.live = Some((view, mip_levels.saturating_sub(1) as f32, live_frame, scale));
     }
 
@@ -245,7 +285,11 @@ impl GlassResources {
     fn bind_current(&mut self, device: &wgpu::Device, new_pass: bool) -> f32 {
         if new_pass {
             // A live frame is consumed by the pass it was produced in.
-            if self.live.as_ref().is_some_and(|(_, _, frame, _)| self.bound_live == Some(*frame)) {
+            if self
+                .live
+                .as_ref()
+                .is_some_and(|(_, _, frame, _)| self.bound_live == Some(*frame))
+            {
                 self.live = None;
             }
         }
@@ -253,7 +297,13 @@ impl GlassResources {
             Some((view, lod, frame, scale)) => {
                 self.current_backdrop_scale = *scale;
                 if self.bound_live != Some(*frame) {
-                    self.bind_group = Self::create_bind_group(device, &self.layout, &self.uniforms, view, &self.sampler);
+                    self.bind_group = Self::create_bind_group(
+                        device,
+                        &self.layout,
+                        &self.uniforms,
+                        view,
+                        &self.sampler,
+                    );
                     self.bound_live = Some(*frame);
                 }
                 *lod
@@ -261,7 +311,13 @@ impl GlassResources {
             None => {
                 self.current_backdrop_scale = 1.0;
                 if self.bound_live.is_some() {
-                    self.bind_group = Self::create_bind_group(device, &self.layout, &self.uniforms, &self.backdrop_view, &self.sampler);
+                    self.bind_group = Self::create_bind_group(
+                        device,
+                        &self.layout,
+                        &self.uniforms,
+                        &self.backdrop_view,
+                        &self.sampler,
+                    );
                     self.bound_live = None;
                 }
                 self.max_lod
@@ -271,15 +327,29 @@ impl GlassResources {
 
     /// Hands out the next uniform slot for this pass, growing the buffer if needed.
     /// Earlier slots of this pass are copied over so their callbacks still paint.
-    fn alloc_slot(&mut self, device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder, pass_nr: u64) -> u32 {
+    fn alloc_slot(
+        &mut self,
+        device: &wgpu::Device,
+        encoder: &mut wgpu::CommandEncoder,
+        pass_nr: u64,
+    ) -> u32 {
         let new_pass = self.last_pass != pass_nr;
         if new_pass {
             self.last_pass = pass_nr;
             self.next_slot = 0;
         }
         if self.next_slot >= self.capacity {
-            let old = std::mem::replace(&mut self.uniforms, Self::create_uniforms(device, self.capacity * 2));
-            encoder.copy_buffer_to_buffer(&old, 0, &self.uniforms, 0, SLOT_SIZE * self.capacity as u64);
+            let old = std::mem::replace(
+                &mut self.uniforms,
+                Self::create_uniforms(device, self.capacity * 2),
+            );
+            encoder.copy_buffer_to_buffer(
+                &old,
+                0,
+                &self.uniforms,
+                0,
+                SLOT_SIZE * self.capacity as u64,
+            );
             self.capacity *= 2;
             self.bound_live = Some(u64::MAX); // force a rebuild against the new buffer
         }
@@ -294,7 +364,11 @@ impl GlassResources {
 /// `msaa_samples` must match `NativeOptions::multisampling` (0 or 1 when unset).
 pub fn init(render_state: &RenderState, msaa_samples: u32) {
     let resources = GlassResources::new(render_state, msaa_samples);
-    render_state.renderer.write().callback_resources.insert(resources);
+    render_state
+        .renderer
+        .write()
+        .callback_resources
+        .insert(resources);
 }
 
 /// One glass surface. Created by the widgets; see [`crate::paint_glass`].
@@ -310,13 +384,33 @@ pub(crate) struct GlassCallback {
 }
 
 impl GlassCallback {
-    pub fn new(rect: Rect, backdrop_rect: Rect, fill: egui::Color32, style: GlassStyle, opacity: f32, pass_nr: u64) -> Self {
-        Self { rect, backdrop_rect, fill, style, opacity, pass_nr, slot: AtomicU32::new(0) }
+    pub fn new(
+        rect: Rect,
+        backdrop_rect: Rect,
+        fill: egui::Color32,
+        style: GlassStyle,
+        opacity: f32,
+        pass_nr: u64,
+    ) -> Self {
+        Self {
+            rect,
+            backdrop_rect,
+            fill,
+            style,
+            opacity,
+            pass_nr,
+            slot: AtomicU32::new(0),
+        }
     }
 
     fn uniforms(&self, ppp: f32, srgb_out: bool, max_lod: f32) -> Uniforms {
         let s = &self.style;
-        let px = |r: Rect| ([r.min.x * ppp, r.min.y * ppp], [r.max.x * ppp, r.max.y * ppp]);
+        let px = |r: Rect| {
+            (
+                [r.min.x * ppp, r.min.y * ppp],
+                [r.max.x * ppp, r.max.y * ppp],
+            )
+        };
         let (rect_min, rect_max) = px(self.rect);
         let (bd_min, bd_max) = px(self.backdrop_rect);
         let budget = 0.5 * self.rect.width().min(self.rect.height()) * ppp;
@@ -324,7 +418,11 @@ impl GlassCallback {
         // Color32 is premultiplied; the shader mixes towards straight colours.
         let unpremultiply = |c: egui::Color32| {
             let [r, g, b, a] = c.to_normalized_gamma_f32();
-            if a > 0.0 { [r / a, g / a, b / a, a] } else { [0.0; 4] }
+            if a > 0.0 {
+                [r / a, g / a, b / a, a]
+            } else {
+                [0.0; 4]
+            }
         };
         let tint = unpremultiply(s.tint);
         let light = egui::vec2(-0.45, -1.0).normalized();
@@ -352,7 +450,12 @@ impl GlassCallback {
             corner_a: [corner[0], corner[1], corner[2], corner[3]],
             corner_b: [corner[4], corner[5], corner[6], 0.0],
             fill: unpremultiply(self.fill),
-            shadow_geo: [s.shadow_offset * ppp, s.shadow_spread * ppp, self.opacity, 0.0],
+            shadow_geo: [
+                s.shadow_offset * ppp,
+                s.shadow_spread * ppp,
+                self.opacity,
+                0.0,
+            ],
         }
     }
 }
@@ -366,17 +469,30 @@ impl CallbackTrait for GlassCallback {
         encoder: &mut wgpu::CommandEncoder,
         resources: &mut CallbackResources,
     ) -> Vec<wgpu::CommandBuffer> {
-        let Some(res) = resources.get_mut::<GlassResources>() else { return Vec::new() };
+        let Some(res) = resources.get_mut::<GlassResources>() else {
+            return Vec::new();
+        };
         let slot = res.alloc_slot(device, encoder, self.pass_nr);
         self.slot.store(slot, Ordering::Relaxed);
         let mut uniforms = self.uniforms(screen.pixels_per_point, res.srgb_out, res.current_lod);
         uniforms.backdrop_scale = res.current_backdrop_scale;
-        queue.write_buffer(&res.uniforms, SLOT_SIZE * slot as u64, bytemuck::bytes_of(&uniforms));
+        queue.write_buffer(
+            &res.uniforms,
+            SLOT_SIZE * slot as u64,
+            bytemuck::bytes_of(&uniforms),
+        );
         Vec::new()
     }
 
-    fn paint(&self, _info: egui::PaintCallbackInfo, pass: &mut wgpu::RenderPass<'static>, resources: &CallbackResources) {
-        let Some(res) = resources.get::<GlassResources>() else { return };
+    fn paint(
+        &self,
+        _info: egui::PaintCallbackInfo,
+        pass: &mut wgpu::RenderPass<'static>,
+        resources: &CallbackResources,
+    ) {
+        let Some(res) = resources.get::<GlassResources>() else {
+            return;
+        };
         let offset = (SLOT_SIZE * self.slot.load(Ordering::Relaxed) as u64) as u32;
         pass.set_pipeline(&res.pipeline);
         pass.set_bind_group(0, &res.bind_group, &[offset]);
@@ -401,14 +517,23 @@ mod tests {
         let [p, a, b, c, d, r, theta3] = corner_params(10.0, 1.0, 100.0);
         assert!((p - 20.0).abs() < 1e-4);
         let p3 = [p - a - b - c, d];
-        assert!((p3[0] - p3[1]).abs() < 1e-3, "arc collapses to a point on the diagonal");
-        assert!(((p3[0] - r).hypot(p3[1] - r) - r).abs() < 1e-3, "p3 lies on the corner circle");
+        assert!(
+            (p3[0] - p3[1]).abs() < 1e-3,
+            "arc collapses to a point on the diagonal"
+        );
+        assert!(
+            ((p3[0] - r).hypot(p3[1] - r) - r).abs() < 1e-3,
+            "p3 lies on the corner circle"
+        );
         assert!((theta3 + 3.0 * std::f32::consts::FRAC_PI_4).abs() < 1e-3);
     }
 
     #[test]
     fn smoothing_above_one_is_clamped() {
-        assert_eq!(corner_params(10.0, 5.0, 100.0), corner_params(10.0, 1.0, 100.0));
+        assert_eq!(
+            corner_params(10.0, 5.0, 100.0),
+            corner_params(10.0, 1.0, 100.0)
+        );
     }
 
     #[test]

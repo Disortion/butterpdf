@@ -23,11 +23,15 @@ pub fn system_fonts() -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
     let mut loaded = Vec::new();
     for (path, index) in CANDIDATES {
-        let Ok(bytes) = std::fs::read(path) else { continue };
+        let Ok(bytes) = std::fs::read(path) else {
+            continue;
+        };
         let name = path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned();
         let mut data = FontData::from_owned(bytes);
         data.index = *index;
-        fonts.font_data.insert(name.clone(), std::sync::Arc::new(data));
+        fonts
+            .font_data
+            .insert(name.clone(), std::sync::Arc::new(data));
         loaded.push(name);
     }
     if let Some(proportional) = fonts.families.get_mut(&FontFamily::Proportional) {

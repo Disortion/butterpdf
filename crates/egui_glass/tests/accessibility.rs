@@ -3,17 +3,29 @@ use egui_glass::GlassButton;
 
 fn frame(ctx: &Context, events: Vec<Event>, enabled: bool) -> (FullOutput, Response) {
     let mut response = None;
-    let mut output = ctx.run_ui(RawInput { events, ..Default::default() }, |ui| {
-        ui.add_enabled_ui(enabled, |ui| {
-            response = Some(GlassButton::new("Continue").show(ui));
-        });
-    });
+    let mut output = ctx.run_ui(
+        RawInput {
+            events,
+            ..Default::default()
+        },
+        |ui| {
+            ui.add_enabled_ui(enabled, |ui| {
+                response = Some(GlassButton::new("Continue").show(ui));
+            });
+        },
+    );
     output.textures_delta.clear();
     (output, response.unwrap())
 }
 
 fn key(key: Key, modifiers: Modifiers) -> Event {
-    Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }
+    Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers,
+    }
 }
 
 #[test]
@@ -22,7 +34,11 @@ fn screen_reader_receives_button_role_label_and_actions() {
     ctx.enable_accesskit();
     let (output, response) = frame(&ctx, vec![], true);
     let update = output.platform_output.accesskit_update.unwrap();
-    let (_, node) = update.nodes.iter().find(|(id, _)| *id == response.id.accesskit_id()).unwrap();
+    let (_, node) = update
+        .nodes
+        .iter()
+        .find(|(id, _)| *id == response.id.accesskit_id())
+        .unwrap();
     assert_eq!(node.role(), accesskit::Role::Button);
     assert_eq!(node.label(), Some("Continue"));
     assert!(node.supports_action(accesskit::Action::Focus));
@@ -36,10 +52,13 @@ fn keyboard_focus_has_a_visible_outline() {
     response.request_focus();
     let (output, response) = frame(&ctx, vec![], true);
     assert!(response.has_focus());
-    assert!(output.shapes.iter().any(|shape| matches!(
-        &shape.shape,
-        Shape::Rect(rect) if rect.rect == response.rect && rect.stroke.width > 0.0
-    )), "focused glass button must paint an outline");
+    assert!(
+        output.shapes.iter().any(|shape| matches!(
+            &shape.shape,
+            Shape::Rect(rect) if rect.rect == response.rect && rect.stroke.width > 0.0
+        )),
+        "focused glass button must paint an outline"
+    );
 }
 
 #[test]
@@ -49,7 +68,10 @@ fn focused_button_activates_with_enter_and_space() {
         let (_, response) = frame(&ctx, vec![], true);
         response.request_focus();
         let (_, response) = frame(&ctx, vec![key(key_code, Modifiers::NONE)], true);
-        assert!(response.clicked(), "{key_code:?} should activate a focused button");
+        assert!(
+            response.clicked(),
+            "{key_code:?} should activate a focused button"
+        );
     }
 }
 
@@ -62,7 +84,11 @@ fn disabled_button_is_reported_and_cannot_activate() {
     let (output, response) = frame(&ctx, vec![key(Key::Enter, Modifiers::NONE)], false);
     assert!(!response.clicked());
     let update = output.platform_output.accesskit_update.unwrap();
-    let (_, node) = update.nodes.iter().find(|(id, _)| *id == response.id.accesskit_id()).unwrap();
+    let (_, node) = update
+        .nodes
+        .iter()
+        .find(|(id, _)| *id == response.id.accesskit_id())
+        .unwrap();
     assert!(node.is_disabled());
     assert_eq!(node.label(), Some("Continue"));
 }
@@ -73,11 +99,21 @@ fn icon_button_exposes_its_accessible_name() {
     ctx.enable_accesskit();
     let mut id = None;
     let mut output = ctx.run_ui(RawInput::default(), |ui| {
-        id = Some(GlassButton::new("‹").icon().accessible_name("Back").show(ui).id);
+        id = Some(
+            GlassButton::new("‹")
+                .icon()
+                .accessible_name("Back")
+                .show(ui)
+                .id,
+        );
     });
     output.textures_delta.clear();
     let update = output.platform_output.accesskit_update.unwrap();
-    let (_, node) = update.nodes.iter().find(|(node_id, _)| *node_id == id.unwrap().accesskit_id()).unwrap();
+    let (_, node) = update
+        .nodes
+        .iter()
+        .find(|(node_id, _)| *node_id == id.unwrap().accesskit_id())
+        .unwrap();
     assert_eq!(node.role(), accesskit::Role::Button);
     assert_eq!(node.label(), Some("Back"));
 }
@@ -105,13 +141,20 @@ fn tab_navigation_skips_disabled_buttons_and_reverses() {
     let mut ids = Vec::new();
     let mut run = |events: Vec<Event>, modifiers: Modifiers| {
         ids.clear();
-        ctx.run_ui(RawInput { events: [vec![Event::ModifiersChanged(modifiers)], events].concat(), ..Default::default() }, |ui| {
-            ids.push(GlassButton::new("First").show(ui).id);
-            ui.add_enabled_ui(false, |ui| {
-                ids.push(GlassButton::new("Disabled").show(ui).id);
-            });
-            ids.push(GlassButton::new("Last").show(ui).id);
-        }).drop_without_applying_deltas();
+        ctx.run_ui(
+            RawInput {
+                events: [vec![Event::ModifiersChanged(modifiers)], events].concat(),
+                ..Default::default()
+            },
+            |ui| {
+                ids.push(GlassButton::new("First").show(ui).id);
+                ui.add_enabled_ui(false, |ui| {
+                    ids.push(GlassButton::new("Disabled").show(ui).id);
+                });
+                ids.push(GlassButton::new("Last").show(ui).id);
+            },
+        )
+        .drop_without_applying_deltas();
         ids.clone()
     };
     let ids = run(vec![], Modifiers::NONE);

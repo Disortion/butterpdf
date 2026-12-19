@@ -177,6 +177,12 @@ mod tests {
         let json = serde_json::to_string(&style).unwrap();
         assert_eq!(serde_json::from_str::<GlassStyle>(&json).unwrap(), style);
         let partial: GlassStyle = serde_json::from_str(r#"{"blur": 3.0}"#).unwrap();
-        assert_eq!(partial, GlassStyle { blur: 3.0, ..GlassStyle::regular() });
+        assert_eq!(
+            partial,
+            GlassStyle {
+                blur: 3.0,
+                ..GlassStyle::regular()
+            }
+        );
     }
 }

@@ -71,24 +71,44 @@ impl GlassContext {
     /// `msaa_samples` must match the host renderer; 0 is normalized to 1.
     /// Custom fonts must be installed through [`Self::set_fonts`] to reach both contexts.
     /// GPU allocation/device failures still follow wgpu's error handling.
-    pub fn new(ctx: &Context, render_state: &RenderState, msaa_samples: u32) -> Result<Self, GlassError> {
+    pub fn new(
+        ctx: &Context,
+        render_state: &RenderState,
+        msaa_samples: u32,
+    ) -> Result<Self, GlassError> {
         let mut renderer = render_state.renderer.write();
-        if renderer.callback_resources.get::<GlassResources>().is_some() || renderer.callback_resources.get::<LiveResources>().is_some() {
+        if renderer
+            .callback_resources
+            .get::<GlassResources>()
+            .is_some()
+            || renderer.callback_resources.get::<LiveResources>().is_some()
+        {
             return Err(GlassError::AlreadyInitialized);
         }
         let samples = msaa_samples.max(1);
         let features = render_state.device.features();
-        let format_features = if features.contains(wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES) {
-            render_state.adapter.get_texture_format_features(render_state.target_format)
-        } else {
-            render_state.target_format.guaranteed_format_features(features)
-        };
+        let format_features =
+            if features.contains(wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES) {
+                render_state
+                    .adapter
+                    .get_texture_format_features(render_state.target_format)
+            } else {
+                render_state
+                    .target_format
+                    .guaranteed_format_features(features)
+            };
         if !format_features.flags.sample_count_supported(samples) {
             return Err(GlassError::UnsupportedSampleCount(msaa_samples));
         }
-        renderer.callback_resources.insert(GlassResources::new(render_state, samples));
+        renderer
+            .callback_resources
+            .insert(GlassResources::new(render_state, samples));
         let live = LiveBackdrop::new_in(render_state, &mut renderer, None);
-        Ok(Self { ctx: ctx.clone(), render_state: render_state.clone(), live })
+        Ok(Self {
+            ctx: ctx.clone(),
+            render_state: render_state.clone(),
+            live,
+        })
     }
 
     /// Installs the same fonts into the visible and off-screen contexts.
@@ -101,7 +121,10 @@ impl GlassContext {
     /// On validation failure the previous backdrop remains registered.
     /// Successful replacement frees the previous backdrop ID; stop drawing that ID.
     pub fn set_backdrop(&self, image: &ColorImage) -> Result<TextureId, GlassError> {
-        validate_image(image, self.render_state.device.limits().max_texture_dimension_2d)?;
+        validate_image(
+            image,
+            self.render_state.device.limits().max_texture_dimension_2d,
+        )?;
         Ok(crate::set_backdrop(&self.ctx, &self.render_state, image))
     }
 
@@ -116,7 +139,10 @@ impl GlassContext {
     /// Keep the handle alive until every frame that uses its ID has been rendered.
     pub fn register_native_texture(&self, view: &wgpu::TextureView) -> GlassTexture {
         let id = crate::register_native_texture(&self.render_state, view);
-        GlassTexture(Arc::new(TextureRegistration { id, render_state: self.render_state.clone() }))
+        GlassTexture(Arc::new(TextureRegistration {
+            id,
+            render_state: self.render_state.clone(),
+        }))
     }
 }
 
@@ -147,11 +173,19 @@ impl Drop for TextureRegistration {
 }
 
 fn validate_image(image: &ColorImage, limit: u32) -> Result<(), GlassError> {
-    if image.size.contains(&0) || image.size[0].checked_mul(image.size[1]) != Some(image.pixels.len()) {
-        return Err(GlassError::InvalidImage { size: image.size, pixels: image.pixels.len() });
+    if image.resolution().contains(&0)
+        || image.resolution()[0].checked_mul(image.resolution()[1]) != Some(image.pixels().len())
+    {
+        return Err(GlassError::InvalidImage {
+            size: image.resolution(),
+            pixels: image.pixels().len(),
+        });
     }
-    if image.size.iter().any(|&side| side > limit as usize) {
-        return Err(GlassError::ImageTooLarge { size: image.size, limit });
+    if image.resolution().iter().any(|&side| side > limit as usize) {
+        return Err(GlassError::ImageTooLarge {
+            size: image.resolution(),
+            limit,
+        });
     }
     Ok(())
 }
@@ -161,14 +195,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn image_validation_rejects_empty_mismatched_overflowing_and_oversized_images() {
-        for size in [[0, 1], [2, 2], [usize::MAX, 2]] {
-            let mut image = egui::ColorImage::filled([1, 1], egui::Color32::WHITE);
-            image.size = size;
-            assert!(matches!(validate_image(&image, 8192), Err(GlassError::InvalidImage { .. })));
-        }
+    fn image_validation_rejects_empty_and_oversized_images() {
+        // egui 0.38 sealed ColorImage's fields and its constructor now
+        // asserts size/pixels agreement, so only the empty and oversized
+        // cases remain constructible from outside; the mismatch and
+        // overflow checks stay as defence in depth for future APIs.
+        let image = egui::ColorImage::new([0, 1], Vec::new());
+        assert!(matches!(
+            validate_image(&image, 8192),
+            Err(GlassError::InvalidImage { .. })
+        ));
         let image = egui::ColorImage::filled([16, 8], egui::Color32::WHITE);
-        assert!(matches!(validate_image(&image, 8), Err(GlassError::ImageTooLarge { .. })));
+        assert!(matches!(
+            validate_image(&image, 8),
+            Err(GlassError::ImageTooLarge { .. })
+        ));
         assert!(validate_image(&image, 16).is_ok());
     }
 }

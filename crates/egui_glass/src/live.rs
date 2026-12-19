@@ -53,7 +53,10 @@ impl Drop for PendingTextures {
     /// Nothing can apply them once every live backdrop clone and pending callback is gone, and epaint
     /// panics in debug builds when unapplied deltas are dropped.
     fn drop(&mut self) {
-        self.0.get_mut().unwrap_or_else(|poisoned| poisoned.into_inner()).clear();
+        self.0
+            .get_mut()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clear();
     }
 }
 
@@ -71,7 +74,11 @@ impl LiveBackdrop {
         Self::new_in(render_state, &mut render_state.renderer.write(), fonts)
     }
 
-    pub(crate) fn new_in(render_state: &RenderState, renderer: &mut egui_wgpu::Renderer, fonts: Option<FontDefinitions>) -> Self {
+    pub(crate) fn new_in(
+        render_state: &RenderState,
+        renderer: &mut egui_wgpu::Renderer,
+        fonts: Option<FontDefinitions>,
+    ) -> Self {
         let twin = Context::default();
         let mipgen = renderer
             .callback_resources
@@ -80,12 +87,19 @@ impl LiveBackdrop {
             .expect("egui_glass::init must be called before LiveBackdrop::new");
         let resources = LiveResources::new(&render_state.device, mipgen);
         renderer.callback_resources.insert(resources);
-        Self { twin, pending_fonts: Arc::new(Mutex::new(fonts)), pending_textures: Arc::default() }
+        Self {
+            twin,
+            pending_fonts: Arc::new(Mutex::new(fonts)),
+            pending_textures: Arc::default(),
+        }
     }
 
     /// Updates the off-screen fonts to match the main egui context.
     pub fn set_fonts(&self, fonts: FontDefinitions) {
-        *self.pending_fonts.lock().expect("font update lock poisoned") = Some(fonts);
+        *self
+            .pending_fonts
+            .lock()
+            .expect("font update lock poisoned") = Some(fonts);
     }
 
     /// Shows `add_contents` in `ui` as usual and, this frame only, makes an
@@ -104,7 +118,13 @@ impl LiveBackdrop {
     /// Lower quality reduces rasterization and mipmap work, not the extra UI layout.
     /// The visible page, input coordinates and glass geometry remain full resolution.
     /// Quality may change between frames; target textures are reused while sizes match.
-    pub fn run_with_quality(&self, ui: &mut Ui, clear: Color32, quality: LiveBackdropQuality, mut add_contents: impl FnMut(&mut Ui)) {
+    pub fn run_with_quality(
+        &self,
+        ui: &mut Ui,
+        clear: Color32,
+        quality: LiveBackdropQuality,
+        mut add_contents: impl FnMut(&mut Ui),
+    ) {
         let ctx = ui.ctx().clone();
         let slot = ui.painter().add(Shape::Noop);
         add_contents(ui);
@@ -116,23 +136,58 @@ impl LiveBackdrop {
         input.hovered_files.clear();
         self.twin.memory_mut(|m| *m = ctx.memory(|m| m.clone()));
         // Copying main memory erases the twin's queued font update; install it afterwards.
-        if let Some(fonts) = self.pending_fonts.lock().expect("font update lock poisoned").take() {
+        if let Some(fonts) = self
+            .pending_fonts
+            .lock()
+            .expect("font update lock poisoned")
+            .take()
+        {
             self.twin.set_fonts(fonts);
         }
-        let (id, rect, clip, layer, layout) = (ui.scope_id(), ui.max_rect(), ui.clip_rect(), ui.layer_id(), *ui.layout());
+        let (id, rect, clip, layer, layout) = (
+            ui.scope_id(),
+            ui.max_rect(),
+            ui.clip_rect(),
+            ui.layer_id(),
+            *ui.layout(),
+        );
         let twin = self.twin.clone();
         let output = self.twin.run_ui(input, |_root| {
-            let mut ui = Ui::new(twin.clone(), id, UiBuilder::new().layer_id(layer).max_rect(rect).layout(layout));
+            let mut ui = Ui::new(
+                twin.clone(),
+                id,
+                UiBuilder::new()
+                    .layer_id(layer)
+                    .max_rect(rect)
+                    .layout(layout),
+            );
             ui.set_clip_rect(clip);
             add_contents(&mut ui);
         });
         let primitives = self.twin.tessellate(output.shapes, output.pixels_per_point);
 
-        self.pending_textures.0.lock().expect("texture update lock poisoned").append(output.textures_delta);
-        let frame = FrameData { primitives, clear, quality };
-        let callback = LiveCallback { frame: Mutex::new(Some(frame)), textures: self.pending_textures.clone() };
-        ui.painter().set(slot, Shape::Callback(egui_wgpu::Callback::new_paint_callback(rect, callback)));
-        let state = LiveState { pass_nr: ctx.cumulative_pass_nr(), screen_rect: ctx.viewport_rect() };
+        self.pending_textures
+            .0
+            .lock()
+            .expect("texture update lock poisoned")
+            .append(output.textures_delta);
+        let frame = FrameData {
+            primitives,
+            clear,
+            quality,
+        };
+        let callback = LiveCallback {
+            frame: Mutex::new(Some(frame)),
+            textures: self.pending_textures.clone(),
+        };
+        ui.painter().set(
+            slot,
+            Shape::Callback(egui_wgpu::Callback::new_paint_callback(rect, callback)),
+        );
+        let state = LiveState {
+            pass_nr: ctx.cumulative_pass_nr(),
+            screen_rect: ctx.viewport_rect(),
+        };
         ctx.data_mut(|d| d.insert_temp(state_id(), state));
     }
 }
@@ -157,8 +212,12 @@ impl CallbackTrait for LiveCallback {
         encoder: &mut wgpu::CommandEncoder,
         resources: &mut CallbackResources,
     ) -> Vec<wgpu::CommandBuffer> {
-        let Some(frame) = self.frame.lock().ok().and_then(|mut f| f.take()) else { return Vec::new() };
-        let Some(res) = resources.get_mut::<LiveResources>() else { return Vec::new() };
+        let Some(frame) = self.frame.lock().ok().and_then(|mut f| f.take()) else {
+            return Vec::new();
+        };
+        let Some(res) = resources.get_mut::<LiveResources>() else {
+            return Vec::new();
+        };
         let mut frame = frame;
         // Native textures live in the app's renderer under different ids; remap the ones we know.
         for primitive in &mut frame.primitives {
@@ -186,7 +245,9 @@ impl CallbackTrait for LiveCallback {
         let mipgen = res.mipgen.clone();
 
         // Keep the original projection: rounding odd target sizes must not shift the page.
-        let commands = res.renderer.update_buffers(device, queue, encoder, &frame.primitives, screen);
+        let commands =
+            res.renderer
+                .update_buffers(device, queue, encoder, &frame.primitives, screen);
         let clip_scale = egui::vec2(
             w as f32 / screen.size_in_pixels[0] as f32,
             h as f32 / screen.size_in_pixels[1] as f32,
@@ -207,14 +268,20 @@ impl CallbackTrait for LiveCallback {
                         depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color { r: clear.r() as f64, g: clear.g() as f64, b: clear.b() as f64, a: 1.0 }),
+                            load: wgpu::LoadOp::Clear(wgpu::Color {
+                                r: clear.r() as f64,
+                                g: clear.g() as f64,
+                                b: clear.b() as f64,
+                                a: 1.0,
+                            }),
                             store: wgpu::StoreOp::Store,
                         },
                     })],
                     ..Default::default()
                 })
                 .forget_lifetime();
-            res.renderer.render(&mut pass, &frame.primitives, &scaled_screen);
+            res.renderer
+                .render(&mut pass, &frame.primitives, &scaled_screen);
         }
         free_textures(&mut res.renderer, &mut textures);
         mipgen.generate(encoder, target);
@@ -227,7 +294,13 @@ impl CallbackTrait for LiveCallback {
         commands
     }
 
-    fn paint(&self, _info: egui::PaintCallbackInfo, _pass: &mut wgpu::RenderPass<'static>, _resources: &CallbackResources) {}
+    fn paint(
+        &self,
+        _info: egui::PaintCallbackInfo,
+        _pass: &mut wgpu::RenderPass<'static>,
+        _resources: &CallbackResources,
+    ) {
+    }
 }
 
 /// Frees after painting, as egui requires, and marks the delta as handled.
@@ -250,13 +323,27 @@ pub(crate) struct LiveResources {
 
 impl LiveResources {
     fn new(device: &wgpu::Device, mipgen: std::sync::Arc<MipGen>) -> Self {
-        let renderer = egui_wgpu::Renderer::new(device, FORMAT, egui_wgpu::RendererOptions::default());
-        Self { renderer, texture_map: HashMap::new(), mipgen, target: None, pass_counter: 0 }
+        let renderer =
+            egui_wgpu::Renderer::new(device, FORMAT, egui_wgpu::RendererOptions::default());
+        Self {
+            renderer,
+            texture_map: HashMap::new(),
+            mipgen,
+            target: None,
+            pass_counter: 0,
+        }
     }
 
     /// Mirrors a native texture of the app's renderer (`app_id`) into the twin renderer.
-    pub(crate) fn register_native_texture(&mut self, device: &wgpu::Device, view: &wgpu::TextureView, app_id: egui::TextureId) {
-        let id = self.renderer.register_native_texture(device, view, wgpu::FilterMode::Linear);
+    pub(crate) fn register_native_texture(
+        &mut self,
+        device: &wgpu::Device,
+        view: &wgpu::TextureView,
+        app_id: egui::TextureId,
+    ) {
+        let id = self
+            .renderer
+            .register_native_texture(device, view, wgpu::FilterMode::Linear);
         self.texture_map.insert(app_id, id);
     }
 
@@ -270,14 +357,23 @@ impl LiveResources {
         if self.target.as_ref().is_some_and(|t| t.size == [w, h]) {
             return;
         }
-        self.target = Some(self.mipgen.create(device, w, h, wgpu::TextureUsages::empty()));
+        self.target = Some(
+            self.mipgen
+                .create(device, w, h, wgpu::TextureUsages::empty()),
+        );
     }
 }
 
 #[cfg(test)]
 pub(crate) mod test_support {
     pub fn contains_texture(renderer: &egui_wgpu::Renderer, id: egui::TextureId) -> bool {
-        let resources = renderer.callback_resources.get::<super::LiveResources>().unwrap();
-        resources.texture_map.get(&id).is_some_and(|mapped| resources.renderer.texture(mapped).is_some())
+        let resources = renderer
+            .callback_resources
+            .get::<super::LiveResources>()
+            .unwrap();
+        resources
+            .texture_map
+            .get(&id)
+            .is_some_and(|mapped| resources.renderer.texture(mapped).is_some())
     }
 }

@@ -41,7 +41,10 @@ pub fn backdrop_rect(ctx: &Context) -> Option<Rect> {
 /// Panics if [`crate::init`] has not been called. Invalid images or dimensions
 /// exceeding the GPU's limits can produce wgpu validation errors.
 pub fn set_backdrop(ctx: &Context, render_state: &RenderState, image: &ColorImage) -> TextureId {
-    let [w, h] = [image.size[0].max(1) as u32, image.size[1].max(1) as u32];
+    let [w, h] = [
+        image.resolution()[0].max(1) as u32,
+        image.resolution()[1].max(1) as u32,
+    ];
     let mut renderer = render_state.renderer.write();
     let mipgen = renderer
         .callback_resources
@@ -49,14 +52,35 @@ pub fn set_backdrop(ctx: &Context, render_state: &RenderState, image: &ColorImag
         .map(|g| g.mipgen.clone())
         .expect("egui_glass::init must be called before set_backdrop");
     let pyramid = mipgen.create(&render_state.device, w, h, wgpu::TextureUsages::COPY_DST);
-    let pixels: Vec<u8> = if image.pixels.is_empty() { vec![0; 4] } else { image.pixels.iter().flat_map(|c| c.to_array()).collect() };
+    let pixels: Vec<u8> = if image.pixels().is_empty() {
+        vec![0; 4]
+    } else {
+        image.pixels().iter().flat_map(|c| c.to_array()).collect()
+    };
     render_state.queue.write_texture(
-        wgpu::TexelCopyTextureInfo { texture: &pyramid.texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+        wgpu::TexelCopyTextureInfo {
+            texture: &pyramid.texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
         &pixels,
-        wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(4 * w), rows_per_image: Some(h) },
-        wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(4 * w),
+            rows_per_image: Some(h),
+        },
+        wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        },
     );
-    let mut encoder = render_state.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("egui_glass_backdrop_mips") });
+    let mut encoder = render_state
+        .device
+        .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("egui_glass_backdrop_mips"),
+        });
     mipgen.generate(&mut encoder, &pyramid);
     render_state.queue.submit([encoder.finish()]);
     let view = pyramid.sample_view.clone();
@@ -89,7 +113,11 @@ pub fn set_backdrop(ctx: &Context, render_state: &RenderState, image: &ColorImag
 /// Create the live backdrop first; textures registered earlier are not mirrored
 /// retroactively. Release the returned id with [`free_native_texture_id`].
 pub fn register_native_texture(render_state: &RenderState, view: &wgpu::TextureView) -> TextureId {
-    register_native_texture_in(&mut render_state.renderer.write(), &render_state.device, view)
+    register_native_texture_in(
+        &mut render_state.renderer.write(),
+        &render_state.device,
+        view,
+    )
 }
 
 /// Frees a texture registered with [`register_native_texture`].
@@ -99,7 +127,11 @@ pub fn free_native_texture_id(render_state: &RenderState, id: &TextureId) {
     free_native_texture(&mut render_state.renderer.write(), id);
 }
 
-fn register_native_texture_in(renderer: &mut egui_wgpu::Renderer, device: &wgpu::Device, view: &wgpu::TextureView) -> TextureId {
+fn register_native_texture_in(
+    renderer: &mut egui_wgpu::Renderer,
+    device: &wgpu::Device,
+    view: &wgpu::TextureView,
+) -> TextureId {
     let id = renderer.register_native_texture(device, view, wgpu::FilterMode::Linear);
     if let Some(live) = renderer.callback_resources.get_mut::<LiveResources>() {
         live.register_native_texture(device, view, id);
@@ -117,22 +149,36 @@ fn free_native_texture(renderer: &mut egui_wgpu::Renderer, id: &TextureId) {
 /// Draws the backdrop image covering `rect` (aspect-fill, centered) and records
 /// the mapping so glass widgets sample the same pixels.
 pub fn show_backdrop(ui: &mut Ui, rect: Rect) {
-    let Some(state) = backdrop_state(ui.ctx()) else { return };
+    let Some(state) = backdrop_state(ui.ctx()) else {
+        return;
+    };
     let scale = (rect.width() / state.size.x).max(rect.height() / state.size.y);
     let fill = ui.visuals().panel_fill;
-    show_backdrop_mapped(ui, Rect::from_center_size(rect.center(), state.size * scale), rect, fill);
+    show_backdrop_mapped(
+        ui,
+        Rect::from_center_size(rect.center(), state.size * scale),
+        rect,
+        fill,
+    );
 }
 
 /// Draws the whole backdrop image into `image_rect` (clipped to `clip`) and
 /// records that mapping. Use this when you place the image yourself. Glass that
 /// samples outside `image_rect` shows `outside` (typically your page colour).
 pub fn show_backdrop_mapped(ui: &mut Ui, image_rect: Rect, clip: Rect, outside: Color32) {
-    let Some(mut state) = backdrop_state(ui.ctx()) else { return };
+    let Some(mut state) = backdrop_state(ui.ctx()) else {
+        return;
+    };
     state.rect = image_rect;
     state.fill = outside;
     ui.ctx().data_mut(|d| d.insert_temp(state_id(), state));
     let painter = ui.painter().with_clip_rect(clip);
-    painter.image(state.texture, image_rect, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+    painter.image(
+        state.texture,
+        image_rect,
+        Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+        egui::Color32::WHITE,
+    );
 }
 
 /// Pixel size of the registered backdrop image.

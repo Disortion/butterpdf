@@ -8,7 +8,11 @@ pub(super) struct StyleEditor {
 
 impl StyleEditor {
     pub fn new(name: &'static str, style: GlassStyle) -> Self {
-        Self { style, name, baseline: style }
+        Self {
+            style,
+            name,
+            baseline: style,
+        }
     }
 
     pub fn modified(&self) -> bool {
@@ -22,15 +26,38 @@ impl StyleEditor {
 
 pub(super) fn rust_code(style: GlassStyle) -> String {
     let GlassStyle {
-        corner_radius, corner_smoothing, blur, refraction, edge_width, chromatic, tint,
-        brightness, saturation, specular, border, shadow, shadow_radius, shadow_offset, shadow_spread,
+        corner_radius,
+        corner_smoothing,
+        blur,
+        refraction,
+        edge_width,
+        chromatic,
+        tint,
+        brightness,
+        saturation,
+        specular,
+        border,
+        shadow,
+        shadow_radius,
+        shadow_offset,
+        shadow_spread,
     } = style;
     let mut code = String::from("egui_glass::GlassStyle {\n");
     for (name, value) in [
-        ("corner_radius", corner_radius), ("corner_smoothing", corner_smoothing),
-        ("blur", blur), ("refraction", refraction), ("edge_width", edge_width), ("chromatic", chromatic),
-        ("brightness", brightness), ("saturation", saturation), ("specular", specular), ("border", border),
-        ("shadow", shadow), ("shadow_radius", shadow_radius), ("shadow_offset", shadow_offset), ("shadow_spread", shadow_spread),
+        ("corner_radius", corner_radius),
+        ("corner_smoothing", corner_smoothing),
+        ("blur", blur),
+        ("refraction", refraction),
+        ("edge_width", edge_width),
+        ("chromatic", chromatic),
+        ("brightness", brightness),
+        ("saturation", saturation),
+        ("specular", specular),
+        ("border", border),
+        ("shadow", shadow),
+        ("shadow_radius", shadow_radius),
+        ("shadow_offset", shadow_offset),
+        ("shadow_spread", shadow_spread),
     ] {
         let literal = match value {
             f32::INFINITY => "f32::INFINITY".to_owned(),
@@ -41,7 +68,9 @@ pub(super) fn rust_code(style: GlassStyle) -> String {
         code.push_str(&format!("    {name}: {literal},\n"));
     }
     let [r, g, b, a] = tint.to_array();
-    code.push_str(&format!("    tint: egui::Color32::from_rgba_premultiplied({r}, {g}, {b}, {a}),\n}}"));
+    code.push_str(&format!(
+        "    tint: egui::Color32::from_rgba_premultiplied({r}, {g}, {b}, {a}),\n}}"
+    ));
     code
 }
 
@@ -57,7 +86,10 @@ mod tests {
         editor.reset();
         assert_eq!(editor.style, GlassStyle::regular());
         assert!(!editor.modified());
-        let imported = GlassStyle { blur: 17.25, ..GlassStyle::dark() };
+        let imported = GlassStyle {
+            blur: 17.25,
+            ..GlassStyle::dark()
+        };
         editor = StyleEditor::new("Imported", imported);
         editor.style.brightness = 1.5;
         editor.reset();
