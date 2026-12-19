@@ -107,12 +107,14 @@ fn android_main(app: android_activity::AndroidApp) {
             // OpenGL ES.
             let mut options = crate::app_glass::glass_options();
             options.android_app = Some(app.clone());
+            // The classic bootstrap below still owns start_files; glass
+            // takes its own copy.
+            let glass_files = start_files.clone();
             match eframe::run_native(
                 "ButterPDF",
                 options,
                 Box::new(move |cc| {
-                    let files = start_files.clone();
-                    crate::app_glass::bootstrap_glass(files, cc)
+                    crate::app_glass::bootstrap_glass(glass_files, cc)
                         .map(|a| Box::new(a) as Box<dyn eframe::App>)
                         .map_err(std::convert::Into::into)
                 }),
