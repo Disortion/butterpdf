@@ -16,7 +16,8 @@ use crate::ui::theme::{luminance, Theme, DIAL_SIZE, LEDGE_BUTTON, TOUCH_TARGET};
 use crate::ui::toolbar::{LedgeView, ToolbarAction, ToolbarState};
 
 use super::icons::paint as icon;
-use super::theme::{circle, gc, rect_between, ring};
+use super::pill;
+use super::theme::{circle, dragged, gc, rect_between, ring, touch_scroll};
 
 /// Below this canvas width the ledges hug the screen edges more tightly.
 const NARROW_WIDTH: f32 = 480.0;
@@ -181,7 +182,8 @@ pub(super) fn ink_ledge(
         2.0 * pad_x + pen
     };
     let max_len = if column {
-        canvas.height() - 2.0 * margin
+        // The tall palette stops under the floating pill.
+        canvas.height() - 2.0 * margin - pill::CLEAR
     } else {
         canvas.width() - 2.0 * margin - (DIAL_SIZE.x + DIAL_FRAME) - LEDGE_GAP
     };
@@ -257,12 +259,15 @@ pub(super) fn ink_ledge(
                         if done_button(ui, theme) {
                             action = Some(InkBarAction::Done);
                         }
-                        chips_column(ui, theme, style, surface, drawer.height(), &mut action);
+                        let room = (drawer.height() - TOUCH_TARGET * 0.9 - CHIP_GAP).max(40.0);
+                        chips_column(ui, theme, style, surface, room, &mut action);
                     });
                     *ink_action = ink_action.or(action);
                 } else {
                     ui.horizontal(|ui| {
-                        let a = chips(ui, theme, style, surface, drawer.width());
+                        let room =
+                            (drawer.width() - TOUCH_TARGET * 0.9 - 3.0 * CHIP_GAP - 2.0).max(60.0);
+                        let a = chips(ui, theme, style, surface, room);
                         if a.is_some() {
                             *ink_action = a;
                         }
@@ -343,6 +348,8 @@ fn chips(
     max_w: f32,
 ) -> Option<InkBarAction> {
     let mut action = None;
+    let view = Rect::from_min_size(ui.available().min, vec2(max_w, ui.available_height()));
+    touch_scroll(ui, "ink-chips", view, true);
     ScrollArea::horizontal()
         .id("ink-chips")
         .width(max_w)
@@ -365,6 +372,8 @@ fn chips_column(
     max_h: f32,
     out: &mut Option<InkBarAction>,
 ) {
+    let view = Rect::from_min_size(ui.available().min, vec2(ui.available_width(), max_h));
+    touch_scroll(ui, "ink-chips-column", view, false);
     ScrollArea::new()
         .id("ink-chips-column")
         .height(max_h)
@@ -438,7 +447,7 @@ fn icon_chip(ui: &mut Ui, theme: &Theme, glyph: Icon, selected: bool) -> bool {
         CHIP * 0.30,
         theme.bar_text,
     );
-    resp.clicked()
+    resp.clicked() && !dragged(ui)
 }
 
 fn swatch(ui: &mut Ui, theme: &Theme, color: Color32, selected: bool) -> bool {
@@ -449,7 +458,7 @@ fn swatch(ui: &mut Ui, theme: &Theme, color: Color32, selected: bool) -> bool {
     if selected {
         ring(&mut p, resp.rect.center(), 15.0, 2.5, gc(theme.accent));
     }
-    resp.clicked()
+    resp.clicked() && !dragged(ui)
 }
 
 fn size_chip(ui: &mut Ui, theme: &Theme, style: &InkStyle, i: usize) -> bool {
@@ -466,7 +475,7 @@ fn size_chip(ui: &mut Ui, theme: &Theme, style: &InkStyle, i: usize) -> bool {
         style.color
     };
     circle(&mut p, resp.rect.center(), radius, gc(dot));
-    resp.clicked()
+    resp.clicked() && !dragged(ui)
 }
 
 /// The page indicator: current page in semibold, count in muted grey.

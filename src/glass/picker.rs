@@ -22,7 +22,7 @@ use crate::ui::theme::{Theme, TOUCH_TARGET};
 
 use super::icons::{button as icon_button, paint as icon};
 use super::osk;
-use super::theme::gc;
+use super::theme::{dragged, gc, touch_scroll};
 
 /// What the picker shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -228,14 +228,20 @@ impl FilePicker {
             let inner_w = (ui.available_width() - 2.0 * pad).max(120.0);
             ui.horizontal(|ui| {
                 ui.spacing = 6.0;
+                // Leave the keyboard button its room, or it lands off the
+                // screen on a phone.
+                let field_w = (ui.available_width() - 48.0 - 6.0).max(80.0);
+                let hint = if self.osk.open && self.osk.arabic {
+                    "ابحث…"
+                } else {
+                    "Search PDFs…"
+                };
                 if ui
-                    .search_field(
-                        &mut self.query,
-                        if self.osk.open && self.osk.arabic {
-                            "ابحث…"
-                        } else {
-                            "Search PDFs…"
-                        },
+                    .add(
+                        TextEdit::new(&mut self.query)
+                            .hint(hint)
+                            .search()
+                            .width(field_w),
                     )
                     .changed
                 {
@@ -395,9 +401,12 @@ impl FilePicker {
             // The list fills the whole width: one column on a phone,
             // columns as the screen gets wider.
             let height = ui.available_height() - if self.osk.open { 300.0 } else { 24.0 };
+            let height = height.max(120.0);
+            let view = Rect::from_min_size(ui.available().min, vec2(ui.available_width(), height));
+            touch_scroll(ui, "picker-list", view, false);
             ScrollArea::new()
                 .id("picker-list")
-                .height(height.max(120.0))
+                .height(height)
                 .show(ui, |ui| {
                     ui.spacing = 0.0;
                     let avail = ui.available_width();
@@ -658,7 +667,7 @@ fn file_row(ui: &mut Ui, theme: &Theme, e: &Entry, show_parent: bool, width: f32
         1.0,
         gc(theme.hairline),
     );
-    resp.clicked()
+    resp.clicked() && !dragged(ui)
 }
 
 /// Trim `text` with a trailing ellipsis so it paints inside `max_w`.

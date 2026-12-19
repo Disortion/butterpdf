@@ -11,7 +11,7 @@ use crate::ui::theme::{Mode, Theme};
 use crate::ui::viewer::RenderOpts;
 
 use super::icons::{button as icon_button, paint as icon};
-use super::theme::{circle, gc, log_rect, rect_between};
+use super::theme::{circle, gc, log_rect, rect_between, touch_scroll};
 
 /// The settings sheet. Returns the theme the user picked, if any, and
 /// sets `glass_switch` when the user flipped the Liquid Glass interface
@@ -26,73 +26,82 @@ pub fn show(
 ) -> Option<Mode> {
     let mut picked = None;
     let mut close = false;
+    // The modal grows to fit what it holds; a scroll area with no height of
+    // its own would take the modal's whole (unbounded) budget and push the
+    // sheet far off the screen. Give it a height that fits the window.
+    let height = (ctx.screen.height() * 0.8 - 40.0).clamp(240.0, 720.0);
     modal(ctx, Id::new("glass-settings"), open, 460.0, |ui| {
         let width = ui.available_width();
-        ScrollArea::new().id("settings-scroll").show(ui, |ui| {
-            ui.spacing = 8.0;
-            header(ui, theme, &mut close);
-            ui.space(4.0);
-            ui.caption("Theme");
-            picked = theme_cards(ui, current, theme);
-            ui.space(10.0);
-            ui.caption("Page rendering");
-            ui.card(|ui| {
-                ui.spacing = 0.0;
-                toggle(
-                    ui,
-                    theme,
-                    "Blurred preview",
-                    "Show a low-detail page while the sharp one renders. Off keeps \
-                     pages blank until they are fully sharp.",
-                    &mut render.placeholders,
-                );
-                ui.separator();
-                toggle(
-                    ui,
-                    theme,
-                    "Crisp scrolling",
-                    "Draw missing tiles while scrolling so text never blurs. Turn \
-                     off on very slow devices.",
-                    &mut render.crisp_scrolling,
-                );
-                ui.separator();
-                toggle(
-                    ui,
-                    theme,
-                    "Page prefetch",
-                    "Render the next and previous pages in the background so page \
-                     turns are instant.",
-                    &mut render.prefetch,
-                );
-            });
-            if crate::ui_mode::available(crate::ui_mode::UiMode::Classic) {
-                // This interface's switch goes back the other way.
+        let view = Rect::from_min_size(ui.available().min, vec2(width, height));
+        touch_scroll(ui, "settings-scroll", view, false);
+        ScrollArea::new()
+            .id("settings-scroll")
+            .height(height)
+            .show(ui, |ui| {
+                ui.spacing = 8.0;
+                header(ui, theme, &mut close);
+                ui.space(4.0);
+                ui.caption("Theme");
+                picked = theme_cards(ui, current, theme);
                 ui.space(10.0);
-                ui.caption("Interface");
+                ui.caption("Page rendering");
                 ui.card(|ui| {
                     ui.spacing = 0.0;
-                    let mut on = false;
-                    let resp = toggle(
+                    toggle(
                         ui,
                         theme,
-                        "Classic interface",
-                        "The original egui interface: the same features, drawn the \
-                         classic way. The app restarts.",
-                        &mut on,
+                        "Blurred preview",
+                        "Show a low-detail page while the sharp one renders. Off keeps \
+                     pages blank until they are fully sharp.",
+                        &mut render.placeholders,
                     );
-                    log_rect("glass-switch", resp.rect);
-                    if on {
-                        *glass_switch = true;
-                    }
+                    ui.separator();
+                    toggle(
+                        ui,
+                        theme,
+                        "Crisp scrolling",
+                        "Draw missing tiles while scrolling so text never blurs. Turn \
+                     off on very slow devices.",
+                        &mut render.crisp_scrolling,
+                    );
+                    ui.separator();
+                    toggle(
+                        ui,
+                        theme,
+                        "Page prefetch",
+                        "Render the next and previous pages in the background so page \
+                     turns are instant.",
+                        &mut render.prefetch,
+                    );
                 });
-            }
-            ui.space(6.0);
-            let _ = width;
-            ui.caption(&format!(
-                "ButterPDF {}. Tile memory adapts to the device on its own.",
-                env!("CARGO_PKG_VERSION")
-            ));
-        });
+                if crate::ui_mode::available(crate::ui_mode::UiMode::Classic) {
+                    // This interface's switch goes back the other way.
+                    ui.space(10.0);
+                    ui.caption("Interface");
+                    ui.card(|ui| {
+                        ui.spacing = 0.0;
+                        let mut on = false;
+                        let resp = toggle(
+                            ui,
+                            theme,
+                            "Classic interface",
+                            "The original egui interface: the same features, drawn the \
+                         classic way. The app restarts.",
+                            &mut on,
+                        );
+                        log_rect("glass-switch", resp.rect);
+                        if on {
+                            *glass_switch = true;
+                        }
+                    });
+                }
+                ui.space(6.0);
+                let _ = width;
+                ui.caption(&format!(
+                    "ButterPDF {}. Tile memory adapts to the device on its own.",
+                    env!("CARGO_PKG_VERSION")
+                ));
+            });
     });
     if close {
         *open = false;

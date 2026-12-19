@@ -15,6 +15,7 @@ use rust_glass::geometry::{Rect as GRect, Vec2 as GVec2};
 use rust_glass::geometry::{rect, vec2};
 use rust_glass::paint::Painter;
 use rust_glass::prelude::*;
+use rust_glass::widgets::scroll::{scroll_offset, set_scroll_offset};
 
 use crate::ui::theme::Theme;
 
@@ -97,6 +98,9 @@ pub fn polyline(p: &mut Painter, pts: &[GVec2], width: f32, color: Color) {
 /// user left it (a glass look is the point of this interface).
 pub fn apply(ctx: &mut Context, theme: &Theme) {
     install_fonts(ctx);
+    // No press swell or stretch on the toolkit's controls: they keep the
+    // toolkit's own hover and nothing else pulls at the glass.
+    ctx.theme.reduce_motion = true;
     ctx.theme.dark = theme.mode.is_dark();
     ctx.theme.accent = gc(theme.accent);
 }
@@ -119,6 +123,38 @@ fn install_fonts(ctx: &mut Context) {
         ctx.text.add_font(bytes.to_vec());
     }
     ctx.text.sans = FAMILY.to_owned();
+}
+
+/// How far a finger or pointer travels before a press counts as a drag.
+const DRAG_SLOP: f32 = 10.0;
+
+/// Whether the press that is ending (or going on) travelled far enough to
+/// be a scroll drag, so a row under it must not also count it as a tap.
+pub fn dragged(ui: &Ui) -> bool {
+    let i = &ui.ctx.input;
+    i.pointer
+        .is_some_and(|p| (p - i.press_origin).length() >= DRAG_SLOP)
+}
+
+/// Finger-drag scrolling for the scroll area `id` (shown later in `ui`)
+/// whose visible part is `view`. The toolkit scrolls with the wheel only,
+/// so on a touch screen nothing below the first screenful of a list could
+/// be reached. Call it before the area is shown, like the page scroll.
+pub fn touch_scroll(ui: &mut Ui, id: &'static str, view: GRect, horizontal: bool) {
+    let (down, origin, delta) = {
+        let i = &ui.ctx.input;
+        (i.down, i.press_origin, i.delta)
+    };
+    if !down || !view.contains(origin) || !dragged(ui) {
+        return;
+    }
+    let by = if horizontal {
+        vec2(delta.x, 0.0)
+    } else {
+        vec2(0.0, delta.y)
+    };
+    let off = scroll_offset(ui, id);
+    set_scroll_offset(ui, id, off - by);
 }
 
 /// Where a widget sits, for logcat: the Android smoke test reads these

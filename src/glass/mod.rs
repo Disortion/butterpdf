@@ -23,7 +23,6 @@ mod osk;
 mod picker;
 mod pill;
 mod settings;
-mod splash;
 mod tabs;
 mod theme;
 mod viewer;
@@ -721,9 +720,12 @@ impl GlassApp {
         };
         let mut sidebar_event = None;
         if self.search_open && !self.board_mode {
+            // Below the floating pill, which would otherwise cover the
+            // search field.
+            let below = top + pill::CLEAR;
             let rect = rust_glass::geometry::Rect::from_min_size(
-                rust_glass::geometry::vec2(screen.min.x, screen.min.y + top),
-                rust_glass::geometry::vec2(sidebar_w, screen.height() - top),
+                rust_glass::geometry::vec2(screen.min.x, screen.min.y + below),
+                rust_glass::geometry::vec2(sidebar_w, screen.height() - below),
             );
             if let Some(tab) = self.tabs.get_mut(self.active) {
                 tab.sidebar.searching = tab.find_rx.is_some();
@@ -1576,7 +1578,6 @@ fn share_current(app: &mut GlassApp) {
 impl App for GlassApp {
     fn update(&mut self, ctx: &mut Context, _info: &FrameInfo) {
         self.tick(ctx);
-        splash::paint(ctx, &self.theme);
         if self.needs_repaint_soon() {
             ctx.request_repaint_after(Duration::from_millis(16));
         }

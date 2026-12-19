@@ -15,7 +15,7 @@ use crate::ui::theme::Theme;
 
 use super::icons::button as icon_button;
 use super::osk;
-use super::theme::{gc, rect_between};
+use super::theme::{dragged, gc, rect_between, touch_scroll};
 use crate::ui::icons::Icon;
 
 /// Draw the find panel into `rect`. Returns what the user did, and the
@@ -34,64 +34,78 @@ pub fn show(
         .padding(12.0)
         .adaptive()
         .show(ctx, |ui| {
-            ScrollArea::new().id("find-scroll").show(ui, |ui| {
-                // -- The find field: input with its clear button, then the
-                //    keyboard toggle and close --
-                let hint = if st.query.is_empty() {
-                    if crate::text::has_rtl(&st.last_query) || (st.osk.open && st.osk.arabic) {
-                        "ابحث…"
-                    } else {
-                        "Search…"
-                    }
+            // -- The find field: input with its clear button, then the
+            //    keyboard toggle and close. It stays put while the results
+            //    scroll below it. --
+            let hint = if st.query.is_empty() {
+                if crate::text::has_rtl(&st.last_query) || (st.osk.open && st.osk.arabic) {
+                    "ابحث…"
                 } else {
-                    ""
+                    "Search…"
+                }
+            } else {
+                ""
+            };
+            // The field would take the whole row and push the two buttons
+            // off the panel: leave them their room.
+            let field_w = (ui.available_width() - 44.0 - 36.0 - 12.0).max(80.0);
+            ui.horizontal(|ui| {
+                ui.spacing = 6.0;
+                if ui
+                    .add(
+                        TextEdit::new(&mut st.query)
+                            .hint(hint)
+                            .search()
+                            .width(field_w),
+                    )
+                    .changed
+                {
+                    event = Some(SidebarEvent::QueryChanged(st.query.clone()));
+                }
+                // Arabic from the phone keyboard never reaches this
+                // app, so the field carries its own keys.
+                let (kb_color, kb_fill) = if st.osk.open {
+                    (theme.on_accent, theme.accent)
+                } else {
+                    (theme.bar_text_muted, egui::Color32::TRANSPARENT)
                 };
-                ui.horizontal(|ui| {
-                    ui.spacing = 6.0;
-                    if ui.search_field(&mut st.query, hint).changed {
-                        event = Some(SidebarEvent::QueryChanged(st.query.clone()));
-                    }
-                    // Arabic from the phone keyboard never reaches this
-                    // app, so the field carries its own keys.
-                    let (kb_color, kb_fill) = if st.osk.open {
-                        (theme.on_accent, theme.accent)
-                    } else {
-                        (theme.bar_text_muted, egui::Color32::TRANSPARENT)
-                    };
-                    if icon_button(
-                        ui,
-                        theme,
-                        Icon::Keyboard,
-                        kb_color,
-                        kb_fill,
-                        44.0,
-                        true,
-                        8.0,
-                    )
-                    .clicked()
-                    {
-                        st.osk.open = !st.osk.open;
-                    }
-                    if icon_button(
-                        ui,
-                        theme,
-                        Icon::Close,
-                        theme.bar_text_muted,
-                        egui::Color32::TRANSPARENT,
-                        36.0,
-                        true,
-                        8.0,
-                    )
-                    .clicked()
-                    {
-                        st.osk.open = false;
-                        event = Some(SidebarEvent::Close);
-                    }
-                });
+                if icon_button(
+                    ui,
+                    theme,
+                    Icon::Keyboard,
+                    kb_color,
+                    kb_fill,
+                    44.0,
+                    true,
+                    8.0,
+                )
+                .clicked()
+                {
+                    st.osk.open = !st.osk.open;
+                }
+                if icon_button(
+                    ui,
+                    theme,
+                    Icon::Close,
+                    theme.bar_text_muted,
+                    egui::Color32::TRANSPARENT,
+                    36.0,
+                    true,
+                    8.0,
+                )
+                .clicked()
+                {
+                    st.osk.open = false;
+                    event = Some(SidebarEvent::Close);
+                }
+            });
+            ui.space(8.0);
 
-                // -- Results --
+            // -- Results --
+            let view = ui.available();
+            touch_scroll(ui, "find-scroll", view, false);
+            ScrollArea::new().id("find-scroll").show(ui, |ui| {
                 if !st.hits.is_empty() {
-                    ui.space(8.0);
                     ui.caption(&format!("{} results", st.hits.len()));
                     ui.space(4.0);
                     for (i, hit) in st.hits.iter().enumerate() {
@@ -101,10 +115,8 @@ pub fn show(
                         }
                     }
                 } else if st.searching {
-                    ui.space(8.0);
                     ui.caption("Searching…");
                 } else if !st.last_query.is_empty() {
-                    ui.space(8.0);
                     ui.caption(&format!("No matches for “{}”", st.last_query));
                 }
                 // Keep the last rows clear of the keyboard while it is up.
@@ -159,7 +171,7 @@ fn result_row(ui: &mut Ui, theme: &Theme, selected: bool, hit: &SearchHit) -> bo
         &snippet,
         gc(theme.bar_text),
     );
-    resp.clicked()
+    resp.clicked() && !dragged(ui)
 }
 
 /// Trim `text` with a trailing ellipsis so it paints inside `max_w`.
