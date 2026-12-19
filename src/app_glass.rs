@@ -821,17 +821,18 @@ impl GlassApp {
 
         // A long gap between frames means the app was suspended (HOME,
         // screen off, a call) and just resumed. egui sends font-atlas
-        // changes only once, so a renderer that lost its textures never
-        // sees them again — text meshes get skipped with "missing
-        // texture". Re-install the definitions on both contexts, which
-        // re-emits the atlas to every renderer.
+        // changes only once, so the off-screen twin — whose texture
+        // updates are hand-carried between renderers — can end up
+        // without its atlas and silently skip every text mesh. A fresh
+        // twin starts from the same known-good path as the first frame:
+        // its full first delta is applied on its first render.
         let now = ctx.input(|i| i.time);
         if self.last_frame > 0.0 && now - self.last_frame > 0.5 {
             let mut fonts = egui::FontDefinitions::default();
             uifont::install(&mut fonts);
             ctx.set_fonts(fonts.clone());
-            self.live.set_fonts(fonts);
-            log::info!("glass: resumed after a pause; fonts re-sent");
+            self.live = egui_glass::LiveBackdrop::new(&self.rs, Some(fonts));
+            log::info!("glass: resumed after a pause; the twin was rebuilt");
         }
         self.last_frame = now;
         if self.theme_dirty {

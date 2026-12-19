@@ -304,18 +304,26 @@ def main() -> int:
     # device for PDFs in the background; a tap can land while the glass
     # is still settling (the emulator's software renderer is slow at the
     # blur) — a user would simply tap again, so the smoke does too.
+    # The All-PDFs scan walks all of shared storage, which on Android is
+    # FUSE-backed and slow (a CI emulator takes tens of seconds), so the
+    # row may appear long after the tap. Poll for it; re-tap only if the
+    # browser never opened.
+    row = None
     for attempt in range(1, 4):
-        try:
-            row = browser_row(PDF_NAME)
-            print(f"    attempt {attempt}: the browser lists {PDF_NAME}")
-        except AssertionError:
-            tap(latest_rect("open"), "Open")
-            sleep(6)
+        tap(latest_rect("open"), "Open")
+        for _ in range(20):  # up to 40 seconds
             try:
                 row = browser_row(PDF_NAME)
-            except AssertionError as e:
-                print(f"    attempt {attempt}: {e}")
-                continue
+                break
+            except AssertionError:
+                sleep(2)
+        if row is not None:
+            print(f"    attempt {attempt}: the browser lists {PDF_NAME}")
+            break
+        print(f"    attempt {attempt}: the browser has not listed the PDF yet")
+        require(bool(pidof()), "the process is up after the tap")
+    require(row is not None, "the file browser listed the smoke PDF")
+    for attempt in range(1, 4):
         tap(row, PDF_NAME)
         sleep(8)
         if "glass: opened" in logcat():
