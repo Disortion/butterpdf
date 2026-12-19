@@ -141,6 +141,8 @@ jni = "0.22"              # ContentResolver stream + ApplicationInfo lookup
 android-activity = { version = "0.6", features = ["native-activity"] }
 
 [dev-dependencies]
+egui = "0.38"
+log = "0.4"
 tempfile = "3"
 
 # ---- RTL text fix ----

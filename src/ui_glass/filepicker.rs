@@ -835,6 +835,13 @@ fn file_row(ui: &mut Ui, theme: &Theme, e: &Entry, show_parent: bool, width: f32
     if !ui.is_rect_visible(rect) {
         return resp.clicked();
     }
+    // A native window exposes no widget tree to uiautomator, so the
+    // smoke test reads this line from logcat and taps.
+    super::log_rect(
+        "browser-row",
+        egui::Rect::from_min_size(rect.min, vec2(width, h)),
+        &format!(" {}", e.name),
+    );
     let p = ui.painter_at(rect);
     let down = resp.is_pointer_button_down_on();
     if down || resp.hovered() {
