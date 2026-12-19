@@ -342,12 +342,18 @@ def main() -> int:
     sleep(2)
     tap(latest_rect("more-settings"), "Settings")
     sleep(3)
-    adb("logcat", "-c")
+    # Read the row's rect while the sheet's frames are still in logcat: a
+    # settled sheet does not repaint, so nothing is logged after a clear.
+    try:
+        first_row = latest_rect("glass-switch")
+    except AssertionError as e:
+        first_row = None
+        print(f"    {e}")
     height = screen_size()[1]
     switch = None
     for attempt in range(4):
         try:
-            row = latest_rect("glass-switch")
+            row = first_row if (attempt == 0 and first_row) else latest_rect("glass-switch")
         except AssertionError as e:
             print(f"    attempt {attempt}: {e}")
             break
@@ -359,6 +365,8 @@ def main() -> int:
               f"{int(screen_size()[0] / 2)} {int(height / 4)} 300")
         sleep(1.5)
     require(switch is not None, "the settings sheet showed the interface switch")
+    # Fresh log for the restart check below.
+    adb("logcat", "-c")
     tap(switch, "Classic interface switch")
     sleep(12)
     require(bool(pidof()), "switch: the process is up")
