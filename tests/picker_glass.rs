@@ -5,6 +5,7 @@
 //!
 //! Regression test for the smoke failure where the picker opened, the scan
 //! delivered a PDF, and the row never appeared.
+#![cfg(feature = "glass")]
 
 use std::sync::Mutex;
 
