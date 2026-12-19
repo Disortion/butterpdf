@@ -104,71 +104,74 @@ pub fn show(
         .adaptive()
         .show(ctx, |ui| {
             ui.spacing = GAP;
-            let r = icon_button(
-                ui,
-                theme,
-                Icon::Open,
-                theme.bar_text,
-                Color32::TRANSPARENT,
-                BTN,
-                true,
-                BTN / 2.0,
-            );
-            log_rect("open", r.rect);
-            open_clicked = r.clicked();
-            if icon_button(
-                ui,
-                theme,
-                Icon::Undo,
-                theme.bar_text,
-                Color32::TRANSPARENT,
-                BTN,
-                view.st.can_undo,
-                BTN / 2.0,
-            )
-            .clicked()
-            {
-                on_action(ToolbarAction::Undo);
-            }
-            if icon_button(
-                ui,
-                theme,
-                Icon::Redo,
-                theme.bar_text,
-                Color32::TRANSPARENT,
-                BTN,
-                view.st.can_redo,
-                BTN / 2.0,
-            )
-            .clicked()
-            {
-                on_action(ToolbarAction::Redo);
-            }
-            zoom_clicked = zoom_readout(ui, theme, view.zoom, view.st.can_zoom, menu == Menu::Zoom);
-            let find_icon = if view.st.search_open {
-                Icon::Close
-            } else {
-                Icon::Search
-            };
-            let find_fill = if view.st.search_open {
-                theme.accent.gamma_multiply(0.30)
-            } else {
-                Color32::TRANSPARENT
-            };
-            find_clicked = icon_button(
-                ui,
-                theme,
-                find_icon,
-                theme.bar_text,
-                find_fill,
-                BTN,
-                view.has_doc,
-                BTN / 2.0,
-            )
-            .clicked();
-            let more = more_button(ui, theme, menu == Menu::More);
-            log_rect("more", more.rect);
-            more_clicked = more.clicked();
+            ui.horizontal(|ui| {
+                let r = icon_button(
+                    ui,
+                    theme,
+                    Icon::Open,
+                    theme.bar_text,
+                    Color32::TRANSPARENT,
+                    BTN,
+                    true,
+                    BTN / 2.0,
+                );
+                log_rect("open", r.rect);
+                open_clicked = r.clicked();
+                if icon_button(
+                    ui,
+                    theme,
+                    Icon::Undo,
+                    theme.bar_text,
+                    Color32::TRANSPARENT,
+                    BTN,
+                    view.st.can_undo,
+                    BTN / 2.0,
+                )
+                .clicked()
+                {
+                    on_action(ToolbarAction::Undo);
+                }
+                if icon_button(
+                    ui,
+                    theme,
+                    Icon::Redo,
+                    theme.bar_text,
+                    Color32::TRANSPARENT,
+                    BTN,
+                    view.st.can_redo,
+                    BTN / 2.0,
+                )
+                .clicked()
+                {
+                    on_action(ToolbarAction::Redo);
+                }
+                zoom_clicked =
+                    zoom_readout(ui, theme, view.zoom, view.st.can_zoom, menu == Menu::Zoom);
+                let find_icon = if view.st.search_open {
+                    Icon::Close
+                } else {
+                    Icon::Search
+                };
+                let find_fill = if view.st.search_open {
+                    theme.accent.gamma_multiply(0.30)
+                } else {
+                    Color32::TRANSPARENT
+                };
+                find_clicked = icon_button(
+                    ui,
+                    theme,
+                    find_icon,
+                    theme.bar_text,
+                    find_fill,
+                    BTN,
+                    view.has_doc,
+                    BTN / 2.0,
+                )
+                .clicked();
+                let more = more_button(ui, theme, menu == Menu::More);
+                log_rect("more", more.rect);
+                more_clicked = more.clicked();
+            });
         });
     if open_clicked {
         on_action(ToolbarAction::Open);

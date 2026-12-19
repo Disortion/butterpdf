@@ -756,15 +756,17 @@ impl GlassApp {
                 }
             }
         }
-        let canvas_x = if self.search_open && !self.board_mode {
-            screen.min.x + sidebar_w
+        // The sidebar only takes room while it is open (it used to be taken
+        // off the canvas always, which left a sliver on a phone).
+        let sidebar_taken = if self.search_open && !self.board_mode {
+            sidebar_w
         } else {
-            screen.min.x
+            0.0
         };
         let canvas = rust_glass::geometry::Rect::from_min_size(
-            rust_glass::geometry::vec2(canvas_x, screen.min.y + top),
+            rust_glass::geometry::vec2(screen.min.x + sidebar_taken, screen.min.y + top),
             rust_glass::geometry::vec2(
-                (screen.width() - sidebar_w).max(40.0),
+                (screen.width() - sidebar_taken).max(40.0),
                 screen.height() - top,
             ),
         );

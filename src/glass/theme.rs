@@ -96,8 +96,29 @@ pub fn polyline(p: &mut Painter, pts: &[GVec2], width: f32, color: Color) {
 /// and the accent colours its controls. The glass tint stays where the
 /// user left it (a glass look is the point of this interface).
 pub fn apply(ctx: &mut Context, theme: &Theme) {
+    install_fonts(ctx);
     ctx.theme.dark = theme.mode.is_dark();
     ctx.theme.accent = gc(theme.accent);
+}
+
+/// The interface face of the classic app: Source Sans 3, with Noto Sans
+/// Arabic behind it for Arabic text. Glass would otherwise pick whatever
+/// the system offers (on a phone, a face whose spacing and weights do not
+/// match the classic look). Runs once; later calls find the family set.
+fn install_fonts(ctx: &mut Context) {
+    const FAMILY: &str = "Source Sans 3";
+    if ctx.text.sans == FAMILY {
+        return;
+    }
+    for bytes in [
+        crate::ui::font::LATIN_REGULAR,
+        crate::ui::font::LATIN_SEMIBOLD,
+        crate::ui::font::ARABIC_REGULAR,
+        crate::ui::font::ARABIC_BOLD,
+    ] {
+        ctx.text.add_font(bytes.to_vec());
+    }
+    ctx.text.sans = FAMILY.to_owned();
 }
 
 /// Where a widget sits, for logcat: the Android smoke test reads these
