@@ -19,7 +19,7 @@
 
 use std::path::Path;
 
-use egui::{Color32, Pos2, Rect, Sense, Vec2};
+use egui::{Color32, Pos2, Rect, Sense, Ui, Vec2};
 
 use crate::storage::{from_stored, to_stored, StoredStroke};
 use crate::ui::font as uifont;
@@ -28,11 +28,16 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::ink::{
     original_index, paint_stroke, stroke_hit, InkEdit, InkStyle, Tool, UNDO_LIMIT,
 };
+// The palette's chrome is the only difference between the interfaces;
+// both inkbars share the API, so the glass build draws the glass one.
+#[cfg(not(feature = "glass"))]
 use crate::ui::inkbar::{self, InkBarAction, Surface};
 use crate::ui::motion;
 use crate::ui::shapes::{shape_anchors, shape_outline};
 use crate::ui::theme::{luminance, Theme, TOUCH_TARGET};
 use crate::ui::viewer::{event_in_canvas, event_on_floating};
+#[cfg(feature = "glass")]
+use crate::ui_glass::inkbar::{self, InkBarAction, Surface};
 
 /// Board backgrounds: white, warm paper, cool grey, chalk green, navy,
 /// near-black. Light boards get dark dots, dark boards light ones.
@@ -453,6 +458,13 @@ impl Whiteboard {
     /// refreshed by `show_ledge`) belong to the buttons there, never to
     /// the ink.
     pub fn ui(&mut self, ui: &mut egui::Ui, theme: &Theme) {
+        self.ui_pass(ui, theme, false)
+    }
+
+    /// Draw + interact. `twin` is the glass interface's off-screen pass
+    /// (no input events, state frozen): paint the same plane, advance
+    /// nothing.
+    pub fn ui_pass(&mut self, ui: &mut egui::Ui, theme: &Theme, twin: bool) {
         let canvas = ui.available_rect_before_wrap();
         self.canvas = canvas;
         self.ensure_placed(canvas);
@@ -502,8 +514,11 @@ impl Whiteboard {
             ui.painter().galley(pos, galley, Color32::WHITE);
         }
 
-        // Interaction: same contract as the viewer.
+        // Interaction: same contract as the viewer — live pass only.
         let _ = ui.allocate_rect(canvas, Sense::click_and_drag());
+        if twin {
+            return;
+        }
         let time = ui.input(|i| i.time);
         let pointer = ui.input(|i| i.pointer.hover_pos());
         self.gestures.set_drawing(self.style.drawing_enabled());
@@ -596,19 +611,13 @@ impl Whiteboard {
                 .fixed_pos(nav_anchor)
                 .show(ctx, |ui| {
                     ui.set_opacity(nav_t.clamp(0.0, 1.0));
-                    egui::Frame::new()
-                        .fill(theme.bar_bg)
-                        .stroke(egui::Stroke::new(1.0, theme.hairline))
-                        .corner_radius(22)
-                        .inner_margin(egui::Margin::symmetric(8, 10))
-                        .shadow(Theme::panel_shadow())
-                        .show(ui, |ui| {
-                            ui.vertical(|ui| {
-                                ui.spacing_mut().item_spacing.y = 4.0;
-                                let full = reveal >= 0.5 && !hidden;
-                                self.nav_row(ui, theme, btn, 76.0, full, true);
-                            });
+                    ledge_shell(ui, theme, egui::Margin::symmetric(8, 10), 22.0, |ui| {
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 4.0;
+                            let full = reveal >= 0.5 && !hidden;
+                            self.nav_row(ui, theme, btn, 76.0, full, true);
                         });
+                    });
                 });
             anchor_rect = nav.response.rect;
             floating.push(anchor_rect);
@@ -696,18 +705,12 @@ impl Whiteboard {
                 .fixed_pos(right_anchor + egui::vec2(0.0, (1.0 - nav_t) * 70.0))
                 .show(ctx, |ui| {
                     ui.set_opacity(nav_t.clamp(0.0, 1.0));
-                    egui::Frame::new()
-                        .fill(theme.bar_bg)
-                        .stroke(egui::Stroke::new(1.0, theme.hairline))
-                        .corner_radius(22)
-                        .inner_margin(egui::Margin::symmetric(10, 8))
-                        .shadow(Theme::panel_shadow())
-                        .show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing.x = 4.0;
-                                self.nav_row(ui, theme, btn, 96.0, true, false);
-                            });
+                    ledge_shell(ui, theme, egui::Margin::symmetric(10, 8), 22.0, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            self.nav_row(ui, theme, btn, 96.0, true, false);
                         });
+                    });
                 });
             floating.push(left_rect);
             floating.push(nav.response.rect);
@@ -730,40 +733,34 @@ impl Whiteboard {
                 .fixed_pos(anchor)
                 .show(ctx, |ui| {
                     ui.set_opacity(pop.clamp(0.0, 1.0));
-                    egui::Frame::new()
-                        .fill(theme.bar_bg)
-                        .stroke(egui::Stroke::new(1.0, theme.hairline))
-                        .corner_radius(22)
-                        .inner_margin(egui::Margin::symmetric(10, 8))
-                        .shadow(Theme::panel_shadow())
-                        .show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing.x = 4.0;
-                                for c in BOARD_COLORS {
-                                    let (rect, resp) = ui.allocate_exact_size(
-                                        egui::vec2(TOUCH_TARGET * 0.8, TOUCH_TARGET * 0.8),
-                                        Sense::click(),
-                                    );
-                                    let p = ui.painter();
-                                    p.circle_filled(rect.center(), 11.0, c);
+                    ledge_shell(ui, theme, egui::Margin::symmetric(10, 8), 22.0, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            for c in BOARD_COLORS {
+                                let (rect, resp) = ui.allocate_exact_size(
+                                    egui::vec2(TOUCH_TARGET * 0.8, TOUCH_TARGET * 0.8),
+                                    Sense::click(),
+                                );
+                                let p = ui.painter();
+                                p.circle_filled(rect.center(), 11.0, c);
+                                p.circle_stroke(
+                                    rect.center(),
+                                    11.0,
+                                    egui::Stroke::new(1.0, theme.hairline),
+                                );
+                                if self.board_color() == c {
                                     p.circle_stroke(
                                         rect.center(),
-                                        11.0,
-                                        egui::Stroke::new(1.0, theme.hairline),
+                                        15.0,
+                                        egui::Stroke::new(2.5, theme.accent),
                                     );
-                                    if self.board_color() == c {
-                                        p.circle_stroke(
-                                            rect.center(),
-                                            15.0,
-                                            egui::Stroke::new(2.5, theme.accent),
-                                        );
-                                    }
-                                    if resp.on_hover_text("Board colour").clicked() {
-                                        self.set_board_color(c);
-                                    }
                                 }
-                            });
+                                if resp.on_hover_text("Board colour").clicked() {
+                                    self.set_board_color(c);
+                                }
+                            }
                         });
+                    });
                 });
             let colors_rect = colors.response.rect;
             let pressed_outside = ctx.input(|i| {
@@ -1031,6 +1028,35 @@ fn board_text(color: Color32) -> Color32 {
 
 /// Hit-target size of the ledge buttons (matches the document ledges).
 const LEDGE_BUTTON: f32 = 48.0;
+
+/// One whiteboard ledge shell. Classic paints the bar background; glass
+/// builds draw a capsule of liquid glass at the same rect with the same
+/// margins, so the two interfaces share the layout and differ only in
+/// material.
+fn ledge_shell<R>(
+    ui: &mut Ui,
+    theme: &Theme,
+    margin: egui::Margin,
+    radius: f32,
+    content: impl FnOnce(&mut Ui) -> R,
+) -> egui::InnerResponse<R> {
+    #[cfg(feature = "glass")]
+    {
+        egui_glass::Glass::new(crate::ui_glass::chrome(theme).with_corner_radius(radius))
+            .inner_margin(margin)
+            .show(ui, content)
+    }
+    #[cfg(not(feature = "glass"))]
+    {
+        egui::Frame::new()
+            .fill(theme.bar_bg)
+            .stroke(egui::Stroke::new(1.0, theme.hairline))
+            .corner_radius(radius as u8)
+            .inner_margin(margin)
+            .shadow(Theme::panel_shadow())
+            .show(ui, content)
+    }
+}
 
 /// Board letters: A … Z, then AA, AB … (the position names the board).
 pub fn board_name(mut index: usize) -> String {

@@ -91,8 +91,8 @@ jobs:
         run: cargo clippy --target aarch64-linux-android --no-default-features -- -D warnings
       # The Liquid Glass interface ships inside the same APK (the release
       # build enables it — see scripts/make_apk.py), so lint it for the
-      # Android target too; this is the step that catches rust-glass and
-      # wgpu-on-Android problems, which the desktop CI never sees.
+      # Android target too; this is the step that catches wgpu-on-Android
+      # problems, which the desktop CI never sees.
       - name: clippy (arm64, glass)
         run: cargo clippy --target aarch64-linux-android --no-default-features --features glass -- -D warnings
       - name: check (x86_64 emulator target)

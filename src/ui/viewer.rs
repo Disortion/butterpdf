@@ -53,7 +53,59 @@ fn y_from_anchor(layout: &PageLayout, (index, frac): (usize, f32)) -> f32 {
 
 /// GPU textures for tiles. The handle must stay alive for as long as the tile
 /// is drawn: dropping it frees the texture (tiles then vanish after a frame).
-type TextureCache = HashMap<TileKey, (Arc<Vec<u8>>, egui::TextureHandle)>;
+/// One tile on the GPU. Classic uploads egui textures (the handle frees
+/// them); the glass interface uploads native wgpu textures so the live
+/// backdrop's off-screen pass can mirror them, which it frees explicitly.
+pub(crate) enum TileImage {
+    Egui(Arc<Vec<u8>>, egui::TextureHandle),
+    #[cfg(feature = "glass")]
+    Native {
+        /// Kept alive so the GPU texture outlives its `TextureId`.
+        #[allow(dead_code)]
+        texture: wgpu::Texture,
+        id: egui::TextureId,
+    },
+}
+
+impl TileImage {
+    fn id(&self) -> egui::TextureId {
+        match self {
+            Self::Egui(_, handle) => handle.id(),
+            #[cfg(feature = "glass")]
+            Self::Native { id, .. } => *id,
+        }
+    }
+
+    /// True when `rgba` is the pixel data this image was uploaded from.
+    fn is_same_bytes(&self, rgba: &Arc<Vec<u8>>) -> bool {
+        match self {
+            Self::Egui(bytes, _) => Arc::ptr_eq(bytes, rgba),
+            #[cfg(feature = "glass")]
+            Self::Native { .. } => false,
+        }
+    }
+
+    /// Release the GPU side (egui handles do this on drop; native
+    /// textures the glass interface frees through its renderer).
+    #[cfg_attr(not(feature = "glass"), allow(unused_variables))]
+    fn free(&self, tiles: &GlassTiles) {
+        #[cfg(feature = "glass")]
+        if let (Self::Native { id, .. }, Some(rs)) = (self, &tiles.rs) {
+            egui_glass::free_native_texture_id(rs, id);
+        }
+    }
+}
+
+/// How tiles reach the GPU. The glass interface fills `rs` (native wgpu
+/// textures, mirrored into the live backdrop's off-screen renderer);
+/// classic leaves it empty and uploads egui textures as before.
+#[derive(Clone, Default)]
+pub struct GlassTiles {
+    #[cfg(feature = "glass")]
+    pub(crate) rs: Option<egui_wgpu::RenderState>,
+}
+
+type TextureCache = HashMap<TileKey, TileImage>;
 
 /// A text-row fetch in flight: which page it is for, and the worker's
 /// answer channel. The answer is (page, char boxes in PDF points, y-up).
@@ -293,6 +345,9 @@ pub struct Viewer {
     pub gestures: GestureEngine,
     /// Render/optimization switches (from the settings page).
     pub render: RenderOpts,
+    /// The glass interface's tile uploads (native wgpu textures), or
+    /// classic egui textures when unset.
+    pub tiles: GlassTiles,
     /// Tiles scheduled this frame (dedup across frames).
     inflight: HashSet<TileKey>,
     /// Smooth-scroll target (doc y); eased toward each frame.
@@ -347,6 +402,7 @@ impl Viewer {
             hit_boxes: Vec::new(),
             gestures: GestureEngine::new(Default::default()),
             render: RenderOpts::default(),
+            tiles: GlassTiles::default(),
             inflight: HashSet::new(),
             scroll_target: None,
             floating_rects: Vec::new(),
@@ -360,7 +416,7 @@ impl Viewer {
             pool.set_wanted_tiles(HashSet::new());
         }
         self.cache.clear();
-        self.textures.clear();
+        self.free_textures();
         self.inflight.clear();
         self.ink.clear();
         self.reset_history();
@@ -421,7 +477,7 @@ impl Viewer {
 
         // Tiles and queued jobs were sized for the provisional geometry.
         self.cache.clear();
-        self.textures.clear();
+        self.free_textures();
         self.inflight.clear();
         if let Some(new_doc_path) = new_doc.path.clone() {
             if let Some(old) = self.pool.take() {
@@ -479,7 +535,7 @@ impl Viewer {
         self.doc = None;
         self.sync_doc = None;
         self.cache.clear();
-        self.textures.clear();
+        self.free_textures();
         self.ink.clear();
         self.reset_history();
         self.live = None;
@@ -488,6 +544,23 @@ impl Viewer {
         self.text_rows_rx.clear();
         self.snap_drag = None;
         self.ink_dirty = false;
+    }
+
+    /// Release every GPU tile image — egui handles on drop, native wgpu
+    /// textures through the glass renderer.
+    pub fn free_textures(&mut self) {
+        let tiles = self.tiles.clone();
+        for (_, image) in self.textures.drain() {
+            image.free(&tiles);
+        }
+    }
+
+    /// Upload tiles as native wgpu textures through this renderer, so the
+    /// glass interface's live backdrop can refract the pages. Classic
+    /// never calls this and keeps uploading egui textures.
+    #[cfg(feature = "glass")]
+    pub fn set_native_tiles(&mut self, rs: egui_wgpu::RenderState) {
+        self.tiles.rs = Some(rs);
     }
 
     /// Park this viewer as a background tab: stop scheduling work, free
@@ -499,7 +572,7 @@ impl Viewer {
         if let Some(pool) = &self.pool {
             pool.set_wanted_tiles(HashSet::new());
         }
-        self.textures.clear();
+        self.free_textures();
         self.inflight.clear();
         self.cache
             .trim_to(crate::core::memory::BACKGROUND_TILE_BUDGET);
@@ -733,6 +806,13 @@ impl Viewer {
     /// Draw + interact. Returns user-visible events (currently none; all
     /// handled internally).
     pub fn ui(&mut self, ui: &mut egui::Ui, theme: &Theme) {
+        self.ui_pass(ui, theme, false)
+    }
+
+    /// Draw and interact. `twin` is the glass interface's off-screen pass:
+    /// the same page, laid out again for the liquid-glass backdrop, with
+    /// every input event stripped — so it paints and does nothing else.
+    pub fn ui_pass(&mut self, ui: &mut egui::Ui, theme: &Theme, twin: bool) {
         let canvas = ui.available_rect_before_wrap();
         self.canvas_w = canvas.width();
         self.canvas_h = canvas.height();
@@ -749,61 +829,73 @@ impl Viewer {
             return;
         };
 
-        // Smooth display zoom toward real zoom (pinch feels fluid).
-        self.zoom_display += (self.zoom - self.zoom_display) * 0.35;
-        if (self.zoom_display - self.zoom).abs() < 0.005 {
-            self.zoom_display = self.zoom;
-        }
-
-        // Snap-highlighter row fetches landing this frame become rows.
-        self.poll_rows_impl();
-
-        // Inertia + eased target scroll.
-        if let Some(target) = self.scroll_target {
-            self.scroll_top += (target - self.scroll_top) * 0.22;
-            self.clamp_scroll();
-            // The ease must finish against the *clamped* position: a target
-            // beyond the last page (or above 0) would otherwise never come
-            // within 0.5 of scroll_top, keeping the app repainting forever
-            // and the wheel dead while it eases toward an unreachable spot.
-            let clamped_target = target.min(
-                (self.layout.content_height - self.canvas_h.max(1.0) / self.zoom_display + 24.0)
-                    .max(0.0),
-            );
-            if (self.scroll_top - clamped_target).abs() < 0.5 || self.scroll_top == clamped_target {
-                self.scroll_top = clamped_target;
-                self.scroll_target = None;
+        // The twin pass paints the page again for the glass backdrop; it
+        // must not advance any of the viewer's state.
+        if !twin {
+            // Smooth display zoom toward real zoom (pinch feels fluid).
+            self.zoom_display += (self.zoom - self.zoom_display) * 0.35;
+            if (self.zoom_display - self.zoom).abs() < 0.005 {
+                self.zoom_display = self.zoom;
             }
-        } else if self.velocity.abs() > 0.4 {
-            self.scroll_top += self.velocity;
-            // Frame-rate independent friction: 0.92/frame at 60 fps is about
-            // e^(-5/s); apply the same decay per second of dt so a fling
-            // travels the same distance on a 30 Hz board and a 144 Hz phone.
-            let dt = ui.input(|i| i.stable_dt).min(0.1);
-            self.velocity *= (-5.0 * dt).exp();
-            self.clamp_scroll();
-        } else {
-            self.velocity = 0.0;
-        }
-        self.clamp_scroll();
 
-        // Collect finished tiles.
-        if let Some(pool) = &self.pool {
-            while let Ok(done) = pool.done_rx.try_recv() {
-                match done {
-                    Done::Ready(t) => {
-                        self.inflight.remove(&t.key);
-                        self.cache.insert(t);
-                    }
-                    Done::Failed { key, .. } => {
-                        self.inflight.remove(&key);
+            // Snap-highlighter row fetches landing this frame become rows.
+            self.poll_rows_impl();
+        }
+
+        if !twin {
+            // Inertia + eased target scroll.
+            if let Some(target) = self.scroll_target {
+                self.scroll_top += (target - self.scroll_top) * 0.22;
+                self.clamp_scroll();
+                // The ease must finish against the *clamped* position: a target
+                // beyond the last page (or above 0) would otherwise never come
+                // within 0.5 of scroll_top, keeping the app repainting forever
+                // and the wheel dead while it eases toward an unreachable spot.
+                let clamped_target = target.min(
+                    (self.layout.content_height - self.canvas_h.max(1.0) / self.zoom_display
+                        + 24.0)
+                        .max(0.0),
+                );
+                if (self.scroll_top - clamped_target).abs() < 0.5
+                    || self.scroll_top == clamped_target
+                {
+                    self.scroll_top = clamped_target;
+                    self.scroll_target = None;
+                }
+            } else if self.velocity.abs() > 0.4 {
+                self.scroll_top += self.velocity;
+                // Frame-rate independent friction: 0.92/frame at 60 fps is
+                // about e^(-5/s); apply the same decay per second of dt so a
+                // fling travels the same distance on a 30 Hz board and a 144
+                // Hz phone.
+                let dt = ui.input(|i| i.stable_dt).min(0.1);
+                self.velocity *= (-5.0 * dt).exp();
+                self.clamp_scroll();
+            } else {
+                self.velocity = 0.0;
+            }
+            self.clamp_scroll();
+
+            // Collect finished tiles.
+            if let Some(pool) = &self.pool {
+                while let Ok(done) = pool.done_rx.try_recv() {
+                    match done {
+                        Done::Ready(t) => {
+                            self.inflight.remove(&t.key);
+                            self.cache.insert(t);
+                        }
+                        Done::Failed { key, .. } => {
+                            self.inflight.remove(&key);
+                        }
                     }
                 }
             }
         }
 
         // Whatever is painted from here on is protected from eviction.
-        self.cache.begin_frame();
+        if !twin {
+            self.cache.begin_frame();
+        }
 
         // ---- Paint visible pages ----
         let view_h_doc = canvas.height() / self.zoom_display;
@@ -835,7 +927,9 @@ impl Viewer {
         let render_zoom = (self.zoom * ctx.pixels_per_point()).min(4.0);
         let target_step = tile::snap_scale(render_zoom);
         let preview_step = target_step.min(tile::snap_scale(0.25));
-        self.cache.purge_scales(&[target_step, preview_step]);
+        if !twin {
+            self.cache.purge_scales(&[target_step, preview_step]);
+        }
         let mut preview_jobs: Vec<(f32, Job)> = Vec::new();
         let mut target_jobs: Vec<(f32, Job)> = Vec::new();
         let mut prefetch_jobs: Vec<Job> = Vec::new();
@@ -849,7 +943,8 @@ impl Viewer {
         // cover takes the async pool + fallback path exactly as before.
         let zoom_settled = (self.zoom - self.zoom_display).abs() < 0.005;
         let mut sync = SyncPass::new(
-            zoom_settled
+            !twin
+                && zoom_settled
                 && self.render.crisp_scrolling
                 && self.pool.is_some()
                 && self.sync_overruns < SYNC_OVERRUN_LIMIT,
@@ -935,7 +1030,7 @@ impl Viewer {
                 let t_rect = tile_screen_rect(&grid, &key, rect.min, self.zoom_display);
                 match self.cache.get(&key) {
                     Some(t) => {
-                        let id = tile_texture(&mut self.textures, &ctx, &t);
+                        let id = tile_texture(&mut self.textures, &ctx, &self.tiles, &t);
                         paint_tile(ui, id, t_rect);
                     }
                     None => {
@@ -961,7 +1056,12 @@ impl Viewer {
                                     if let Some(ft) = self.cache.get(&fk) {
                                         let fr =
                                             tile_screen_rect(&g0, &fk, rect.min, self.zoom_display);
-                                        let id = tile_texture(&mut self.textures, &ctx, &ft);
+                                        let id = tile_texture(
+                                            &mut self.textures,
+                                            &ctx,
+                                            &self.tiles,
+                                            &ft,
+                                        );
                                         paint_tile(ui, id, fr);
                                         found = true;
                                     }
@@ -979,7 +1079,9 @@ impl Viewer {
                                 .iter()
                                 .all(|preview_key| self.cache.get(preview_key).is_some());
                         if preview_ready && !self.inflight.contains(&key) {
-                            self.inflight.insert(key);
+                            if !twin {
+                                self.inflight.insert(key);
+                            }
                             target_jobs.push((
                                 t_rect.center().distance_sq(canvas.center()),
                                 Job::Render {
@@ -1039,7 +1141,9 @@ impl Viewer {
                 }
                 wanted_tiles.insert(key);
                 if !self.inflight.contains(&key) {
-                    self.inflight.insert(key);
+                    if !twin {
+                        self.inflight.insert(key);
+                    }
                     let rect = tile_screen_rect(&preview_grid, &key, rect.min, self.zoom_display);
                     preview_jobs.push((
                         rect.center().distance_sq(canvas.center()),
@@ -1075,7 +1179,17 @@ impl Viewer {
         }
 
         // Drop textures of tiles the cache has evicted.
-        self.textures.retain(|k, _| self.cache.contains(k));
+        let stale: Vec<TileKey> = self
+            .textures
+            .keys()
+            .filter(|k| !self.cache.contains(k))
+            .copied()
+            .collect();
+        for key in stale {
+            if let Some(image) = self.textures.remove(&key) {
+                image.free(&self.tiles);
+            }
+        }
 
         // ---- Whole-page prefetch: make page turns instant ----
         // Once the visible band is scheduled, render the *entire* next
@@ -1119,7 +1233,9 @@ impl Viewer {
                 headroom -= cost;
                 for key in missing {
                     wanted_tiles.insert(key);
-                    self.inflight.insert(key);
+                    if !twin {
+                        self.inflight.insert(key);
+                    }
                     prefetch_jobs.push(Job::Render {
                         key,
                         page_w: grid.w,
@@ -1132,12 +1248,15 @@ impl Viewer {
 
         // Keep only current viewport work; queued jobs that have gone stale
         // are skipped by workers, leaving them free for the latest position.
-        self.inflight.retain(|key| wanted_tiles.contains(key));
+        // The twin pass neither submits nor prunes: it only paints.
+        if !twin {
+            self.inflight.retain(|key| wanted_tiles.contains(key));
+        }
 
         // Render coarse previews before detailed tiles so every page appears
         // quickly and sharpens progressively as higher-quality work completes;
         // whole-page prefetch is last, filling the workers' idle time.
-        if let Some(pool) = &self.pool {
+        if let (Some(pool), false) = (&self.pool, twin) {
             pool.set_wanted_tiles(wanted_tiles);
             preview_jobs.sort_by(|a, b| a.0.total_cmp(&b.0));
             target_jobs.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -1204,6 +1323,9 @@ impl Viewer {
 
         // ---- Interaction ----
         let response = ui.allocate_rect(canvas, Sense::click_and_drag());
+        if twin {
+            return;
+        }
         let time = ui.input(|i| i.time);
         let pointer = ui.input(|i| i.pointer.hover_pos());
 
@@ -1676,12 +1798,30 @@ fn tile_screen_rect(grid: &tile::PageTileGrid, key: &TileKey, origin: Pos2, zoom
 fn tile_texture(
     textures: &mut TextureCache,
     ctx: &egui::Context,
+    tiles: &GlassTiles,
     t: &RenderedTile,
 ) -> egui::TextureId {
-    if let Some((rgba, handle)) = textures.get(&t.key) {
-        if Arc::ptr_eq(rgba, &t.rgba) {
-            return handle.id();
+    if let Some(image) = textures.get(&t.key) {
+        if image.is_same_bytes(&t.rgba) {
+            return image.id();
         }
+    }
+    let image = upload_tile(ctx, tiles, t);
+    let id = image.id();
+    textures.insert(t.key, image);
+    id
+}
+
+/// Upload one tile to the GPU, as an egui texture (classic) or a native
+/// wgpu texture the glass interface's live backdrop can mirror.
+fn upload_tile(ctx: &egui::Context, tiles: &GlassTiles, t: &RenderedTile) -> TileImage {
+    #[cfg(feature = "glass")]
+    if let Some(rs) = &tiles.rs {
+        return TileImage::native(rs, t);
+    }
+    #[cfg(not(feature = "glass"))]
+    {
+        let _ = (ctx, tiles);
     }
     #[allow(clippy::chunks_exact_to_as_chunks)]
     let pixels: Vec<egui::Color32> = t
@@ -1695,9 +1835,53 @@ fn tile_texture(
         t.key.page, t.key.tx, t.key.ty, t.key.scale_step
     );
     let handle = ctx.load_texture(name, img, egui::TextureOptions::LINEAR);
-    let id = handle.id();
-    textures.insert(t.key, (Arc::clone(&t.rgba), handle));
-    id
+    TileImage::Egui(Arc::clone(&t.rgba), handle)
+}
+
+#[cfg(feature = "glass")]
+impl TileImage {
+    /// A native wgpu texture, registered with egui in the app's renderer
+    /// and (when a live backdrop exists) in its off-screen twin, so tiles
+    /// also show through liquid glass. MuPDF emits opaque tiles, so the
+    /// sRGB bytes need no premultiplication pass.
+    fn native(rs: &egui_wgpu::RenderState, t: &RenderedTile) -> TileImage {
+        let texture = rs.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("butterpdf-tile"),
+            size: wgpu::Extent3d {
+                width: t.width,
+                height: t.height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        rs.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &t.rgba,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4 * t.width),
+                rows_per_image: Some(t.height),
+            },
+            wgpu::Extent3d {
+                width: t.width,
+                height: t.height,
+                depth_or_array_layers: 1,
+            },
+        );
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let id = egui_glass::register_native_texture(rs, &view);
+        TileImage::Native { texture, id }
+    }
 }
 
 fn paint_tile(ui: &mut egui::Ui, id: egui::TextureId, screen_rect: Rect) {

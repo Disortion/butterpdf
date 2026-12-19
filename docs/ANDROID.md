@@ -43,8 +43,9 @@ The PDF engine needs no runtime loading on Android: MuPDF is compiled into
 loader that resolves fallback fonts from `/system/fonts`.
 
 The APK also carries the **Liquid Glass interface** (`--features glass`,
-what `scripts/make_apk.py` enables): the same MuPDF pages, drawn with
-`rust-glass` on wgpu over **Vulkan** (the classic egui interface renders
+what `scripts/make_apk.py` enables): the classic egui interface with its
+chrome re-drawn as liquid glass (`egui_glass` paint callbacks), which runs
+on the **wgpu** renderer over Vulkan (the classic interface renders
 through EGL/GLES). `android_main` starts glass when the saved interface
 choice (`ui_mode`, in the app's private storage) names it, or when the
 launch intent carries `--es ui glass` — handy for trying it out:

@@ -101,7 +101,21 @@ fn android_main(app: android_activity::AndroidApp) {
         if crate::ui_mode::saved() == crate::ui_mode::UiMode::Glass
             || launch_extra(&app).as_deref() == Some("glass")
         {
-            match crate::glass::run_android(app.clone(), start_files.clone()) {
+            // Liquid glass is a wgpu paint callback: this activity runs
+            // on the wgpu renderer (Vulkan). If it cannot start, fall
+            // through to the classic interface below, which needs only
+            // OpenGL ES.
+            let mut options = crate::app_glass::glass_options();
+            options.android_app = Some(app.clone());
+            match eframe::run_native(
+                "ButterPDF",
+                options,
+                Box::new(move |cc| {
+                    let files = start_files.clone();
+                    crate::app_glass::bootstrap_glass(files, cc)
+                        .map(|a| Box::new(a) as Box<dyn eframe::App>)
+                }),
+            ) {
                 Ok(()) => {
                     if let Some(activities) = APP.get() {
                         activities
