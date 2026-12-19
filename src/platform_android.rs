@@ -114,6 +114,7 @@ fn android_main(app: android_activity::AndroidApp) {
                     let files = start_files.clone();
                     crate::app_glass::bootstrap_glass(files, cc)
                         .map(|a| Box::new(a) as Box<dyn eframe::App>)
+                        .map_err(std::convert::Into::into)
                 }),
             ) {
                 Ok(()) => {
