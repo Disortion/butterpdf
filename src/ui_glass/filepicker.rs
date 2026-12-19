@@ -337,6 +337,7 @@ impl FilePicker {
         // Collect the background scan when it lands.
         if let Some(rx) = &self.scan_rx {
             if let Ok(found) = rx.try_recv() {
+                log::info!("picker: scan delivered {} PDFs", found.len());
                 self.all = found;
                 self.scan_done = true;
                 self.scan_rx = None;
@@ -363,13 +364,28 @@ impl FilePicker {
         let all_mode = self.mode == Mode::AllPdfs;
         let pad = 14.0;
 
+        // The picker's state, logged once per distinct combination: the
+        // CI smoke reads it from logcat when the browser lists nothing.
+        super::log_once(format!(
+            "picker: mode={} access={} scan={} all={} dirs={}",
+            if all_mode { "all" } else { "folders" },
+            self.has_access,
+            if self.scan_done {
+                "done"
+            } else if self.scan_rx.is_some() {
+                "running"
+            } else {
+                "never"
+            },
+            self.all.len(),
+            self.entries.len(),
+        ));
+
         // Header: the way back (folders only), the title, close — a
         // strip of liquid glass over the list.
-        egui::Frame::new()
+        egui_glass::Glass::new(super::sheet(theme))
             .inner_margin(egui::Margin::symmetric(10, 8))
             .show(ui, |ui| {
-                let strip = ui.max_rect();
-                egui_glass::paint_glass(ui, strip, &super::sheet(theme));
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
                     let parent = if all_mode {
