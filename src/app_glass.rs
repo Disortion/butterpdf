@@ -322,6 +322,9 @@ pub struct GlassApp {
     /// eframe's wgpu state: the viewers upload their tiles through it as
     /// native textures, so the live backdrop can refract pages.
     rs: egui_wgpu::RenderState,
+    /// Time of the previous frame; a gap means the app was suspended and
+    /// the surface (possibly a font atlas) was rebuilt behind our back.
+    last_frame: f64,
 }
 
 /// What the empty screen asked for.
@@ -366,6 +369,7 @@ impl GlassApp {
             theme_dirty: true,
             live,
             rs,
+            last_frame: 0.0,
         };
         Ok(app)
     }
@@ -808,13 +812,28 @@ impl GlassApp {
                 .iter()
                 .any(|t| t.open_rx.is_some() || t.find_rx.is_some())
             || self.exit_confirmation.is_some()
-            || self.picker.is_open()
             || self.dialog.is_some()
     }
 
     fn tick(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         let dt = ctx.input(|i| i.predicted_dt) as f64;
+
+        // A long gap between frames means the app was suspended (HOME,
+        // screen off, a call) and just resumed. egui sends font-atlas
+        // changes only once, so a renderer that lost its textures never
+        // sees them again — text meshes get skipped with "missing
+        // texture". Re-install the definitions on both contexts, which
+        // re-emits the atlas to every renderer.
+        let now = ctx.input(|i| i.time);
+        if self.last_frame > 0.0 && now - self.last_frame > 0.5 {
+            let mut fonts = egui::FontDefinitions::default();
+            uifont::install(&mut fonts);
+            ctx.set_fonts(fonts.clone());
+            self.live.set_fonts(fonts);
+            log::info!("glass: resumed after a pause; fonts re-sent");
+        }
+        self.last_frame = now;
         if self.theme_dirty {
             self.theme.apply(&ctx);
             self.theme_dirty = false;
@@ -975,12 +994,20 @@ impl GlassApp {
             // once in the twin context with no input events); the twin
             // flag tells the viewers to paint and advance nothing.
             let live = self.live.clone();
+            // The off-screen copy exists to be blurred and refracted, so
+            // it does not need full resolution: phones render it at half,
+            // desktops at three quarters — the glass still shows the page
+            // legibly through its frost.
+            #[cfg(target_os = "android")]
+            let quality = egui_glass::LiveBackdropQuality::Performance;
+            #[cfg(not(target_os = "android"))]
+            let quality = egui_glass::LiveBackdropQuality::Balanced;
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(self.theme.canvas_bg))
                 .show(ui, |ui| {
                     canvas_rect = ui.max_rect();
                     let main_ctx = ui.ctx().clone();
-                    live.run(ui, self.theme.canvas_bg, |ui| {
+                    live.run_with_quality(ui, self.theme.canvas_bg, quality, |ui| {
                         let twin = *ui.ctx() != main_ctx;
                         if self.picker.is_open() {
                             picked = self.picker.ui(ui, &self.theme);

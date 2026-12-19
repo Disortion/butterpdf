@@ -38,3 +38,32 @@ pub fn sheet(theme: &Theme) -> GlassStyle {
         GlassStyle::panel()
     }
 }
+
+/// A smoke-test line, logged once per distinct value. The Android driver
+/// taps what these lines name; a picker redrawing at 60 fps would
+/// otherwise flood logcat (twice over: once for the off-screen pass).
+pub fn log_once(line: String) {
+    use std::collections::HashSet;
+    use std::sync::{Mutex, OnceLock};
+    static SEEN: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    let seen = SEEN.get_or_init(|| Mutex::new(HashSet::new()));
+    if !seen
+        .lock()
+        .expect("glass rect log lock poisoned")
+        .insert(line.clone())
+    {
+        return;
+    }
+    log::info!("{line}");
+}
+
+/// A `glass rect` line for the smoke test, deduplicated per distinct value.
+pub fn log_rect(what: &str, rect: egui::Rect, suffix: &str) {
+    log_once(format!(
+        "glass rect {what} {:.0},{:.0},{:.0},{:.0}{suffix}",
+        rect.left(),
+        rect.top(),
+        rect.width(),
+        rect.height()
+    ));
+}

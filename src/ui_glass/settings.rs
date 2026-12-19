@@ -141,13 +141,7 @@ pub fn show(
                                      the classic way. The app restarts.",
                                     &mut on,
                                 );
-                                log::info!(
-                                    "glass rect glass-switch {:.0},{:.0},{:.0},{:.0}",
-                                    resp.rect.left(),
-                                    resp.rect.top(),
-                                    resp.rect.width(),
-                                    resp.rect.height()
-                                );
+                                super::log_rect("glass-switch", resp.rect, "");
                                 if on {
                                     ctx.data_mut(|d| d.insert_temp(glass_switch_id(), true));
                                 }

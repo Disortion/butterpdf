@@ -119,13 +119,7 @@ pub fn show(
 
             let st = view.st;
             let open = bar_button(ui, theme, Icon::Open, true, false);
-            log::info!(
-                "glass rect open {:.0},{:.0},{:.0},{:.0}",
-                open.rect.left(),
-                open.rect.top(),
-                open.rect.width(),
-                open.rect.height()
-            );
+            super::log_rect("open", open.rect, "");
             if open.clicked() {
                 on_action(ToolbarAction::Open);
                 new_menu = Menu::None;
@@ -153,13 +147,7 @@ pub fn show(
                 new_menu = Menu::None;
             }
             let more = more_button(ui, theme, menu == Menu::More);
-            log::info!(
-                "glass rect more {:.0},{:.0},{:.0},{:.0}",
-                more.rect.left(),
-                more.rect.top(),
-                more.rect.width(),
-                more.rect.height()
-            );
+            super::log_rect("more", more.rect, "");
             if more.clicked() {
                 new_menu = if menu == Menu::More {
                     Menu::None
@@ -409,13 +397,7 @@ fn more_card(
         *menu = Menu::None;
     }
     let settings = menu_row(ui, theme, Icon::Settings, "Settings", true);
-    log::info!(
-        "glass rect more-settings {:.0},{:.0},{:.0},{:.0}",
-        settings.rect.left(),
-        settings.rect.top(),
-        settings.rect.width(),
-        settings.rect.height()
-    );
+    super::log_rect("more-settings", settings.rect, "");
     if settings.clicked() {
         on_action(ToolbarAction::Settings);
         *menu = Menu::None;

@@ -60,6 +60,9 @@ pub(crate) enum TileImage {
     Egui(Arc<Vec<u8>>, egui::TextureHandle),
     #[cfg(feature = "glass")]
     Native {
+        /// The pixels this texture was uploaded from, so an unchanged
+        /// tile reuses the GPU copy instead of re-uploading every frame.
+        bytes: Arc<Vec<u8>>,
         /// Kept alive so the GPU texture outlives its `TextureId`.
         #[allow(dead_code)]
         texture: wgpu::Texture,
@@ -81,7 +84,7 @@ impl TileImage {
         match self {
             Self::Egui(bytes, _) => Arc::ptr_eq(bytes, rgba),
             #[cfg(feature = "glass")]
-            Self::Native { .. } => false,
+            Self::Native { bytes, .. } => Arc::ptr_eq(bytes, rgba),
         }
     }
 
@@ -1808,7 +1811,12 @@ fn tile_texture(
     }
     let image = upload_tile(ctx, tiles, t);
     let id = image.id();
-    textures.insert(t.key, image);
+    // The replaced image (a tile re-rendered under the same key) must
+    // release its GPU registration; egui handles do that on drop, native
+    // textures only through the glass renderer.
+    if let Some(old) = textures.insert(t.key, image) {
+        old.free(tiles);
+    }
     id
 }
 
@@ -1845,6 +1853,7 @@ impl TileImage {
     /// also show through liquid glass. MuPDF emits opaque tiles, so the
     /// sRGB bytes need no premultiplication pass.
     fn native(rs: &egui_wgpu::RenderState, t: &RenderedTile) -> TileImage {
+        let bytes = Arc::clone(&t.rgba);
         let texture = rs.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("butterpdf-tile"),
             size: wgpu::Extent3d {
@@ -1880,7 +1889,7 @@ impl TileImage {
         );
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let id = egui_glass::register_native_texture(rs, &view);
-        TileImage::Native { texture, id }
+        TileImage::Native { bytes, texture, id }
     }
 }
 
