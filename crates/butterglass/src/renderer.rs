@@ -431,7 +431,7 @@ impl GlassCallback {
                 self.illum.amount,
                 s.appear,
             ],
-            extra: [s.dim, self.illum.radius * ppp, 0.0, 0.0],
+            extra: [s.dim, self.illum.radius * ppp, s.magnify, 0.0],
         }
     }
 }

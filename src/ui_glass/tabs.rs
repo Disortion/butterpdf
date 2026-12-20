@@ -15,7 +15,7 @@ use egui::{vec2, Align2, Color32, Rect, Sense};
 
 use crate::ui::font as uifont;
 use crate::ui::icons::{self, Icon};
-use crate::ui::segmented::{glide, thumb_shape, track_shape};
+use crate::ui::segmented::glide;
 use crate::ui::theme::{Theme, TAB_BAR_HEIGHT};
 
 // Tab metadata and actions are shared with the classic interface.
@@ -64,15 +64,68 @@ pub fn show(
                 }
                 if let (Some(f), Some(l)) = (first, last) {
                     let step = tab_w + ui.spacing().item_spacing.x;
-                    let t = glide(ui.ctx(), "doc-tabs", active as f32);
+                    let ctx = ui.ctx().clone();
+                    let n_tabs = tabs.len();
+                    // The thumb is a lens of glass you can pick up: hold it
+                    // and it lifts, drag it along the strip, and the tab it
+                    // is over when you let go comes to the front. Its hit
+                    // area is where it was last frame (the close chips on
+                    // its right edge stay clear of it).
+                    let thumb_id = ui.auto_id_with("tab-thumb");
+                    let drag_id = thumb_id.with("t");
+                    let mut dragging = false;
+                    let mut target = active as f32;
+                    if let Some(hit) = ctx.data(|d| d.get_temp::<Rect>(thumb_id)) {
+                        let r = ui.interact(hit, thumb_id, Sense::drag());
+                        if r.dragged() {
+                            if let Some(pos) = r.interact_pointer_pos() {
+                                let t = ((pos.x - f.left()) / step - 0.5)
+                                    .clamp(0.0, (n_tabs.max(1) - 1) as f32);
+                                ctx.data_mut(|d| d.insert_temp(drag_id, t));
+                            }
+                            dragging = true;
+                        }
+                        if dragging {
+                            target = ctx
+                                .data(|d| d.get_temp::<f32>(drag_id))
+                                .unwrap_or(active as f32);
+                        } else if r.drag_stopped() {
+                            let t = ctx
+                                .data(|d| d.get_temp::<f32>(drag_id))
+                                .unwrap_or(active as f32);
+                            let idx = (t.round().max(0.0) as usize).min(n_tabs.max(1) - 1);
+                            if idx != active {
+                                action = Some(TabAction::Activate(idx));
+                                target = idx as f32;
+                            }
+                        }
+                    }
+                    let t = glide(&ctx, "doc-tabs", target);
+                    let held = ctx.animate_value_with_time(
+                        thumb_id.with("held"),
+                        f32::from(dragging),
+                        0.14,
+                    );
                     let track = Rect::from_min_max(f.min, l.max);
                     let thumb = Rect::from_min_size(
                         egui::pos2(f.left() + t * step, f.top()),
                         vec2(tab_w, f.height()),
                     )
                     .shrink(3.0);
-                    ui.painter().set(track_slot, track_shape(theme, track));
-                    ui.painter().set(thumb_slot, thumb_shape(theme, thumb));
+                    ctx.data_mut(|d| {
+                        d.insert_temp(
+                            thumb_id,
+                            Rect::from_min_max(
+                                thumb.min,
+                                egui::pos2(thumb.max.x - 34.0, thumb.max.y),
+                            ),
+                        )
+                    });
+                    let track_shape =
+                        butterglass::shape(ui, track, &super::lens::track_style(theme));
+                    ui.painter().set(track_slot, track_shape);
+                    let thumb_shape = super::lens::thumb_shape(ui, theme, thumb, held, 0.12);
+                    ui.painter().set(thumb_slot, thumb_shape);
                 }
             });
         // The + chip sits after the scroll area, pinned to the
