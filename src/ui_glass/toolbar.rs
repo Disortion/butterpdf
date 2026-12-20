@@ -89,7 +89,7 @@ pub fn show_ledge(
         .constrain(false)
         .show(ctx, |ui| {
             ui.set_opacity(nav_t.clamp(0.0, 1.0));
-            egui_glass::Glass::new(super::chrome(theme).with_corner_radius(22.0))
+            butterglass::Glass::new(super::chrome(theme).with_corner_radius(22.0))
                 .inner_margin(Margin::symmetric(10, 8))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
@@ -209,7 +209,7 @@ fn page_dial(
     let invalid = typing && st.target(view.pages).is_none();
     let painter = ui.painter();
     let _ = painter;
-    egui_glass::paint_glass(ui, rect, &super::chrome(theme).with_corner_radius(12.0));
+    butterglass::paint_glass(ui, rect, &super::chrome(theme).with_corner_radius(12.0));
     if st.keypad_open {
         painter.rect_stroke(rect, 12, Stroke::new(2.0, theme.accent), StrokeKind::Inside);
     } else if hovered {
@@ -325,7 +325,7 @@ fn keypad(
         .constrain(false)
         .show(ctx, |ui| {
             ui.set_opacity(t.clamp(0.0, 1.0));
-            egui_glass::Glass::new(super::chrome(theme).with_corner_radius(20.0))
+            butterglass::Glass::new(super::chrome(theme).with_corner_radius(20.0))
                 .inner_margin(Margin::same(12))
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);

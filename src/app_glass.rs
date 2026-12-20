@@ -2,7 +2,7 @@
 //!
 //! This is the classic shell (`crate::app`) with its chrome re-drawn as
 //! liquid glass: the same state machine, the same tabs, the same
-//! viewer, the same find and settings — one `egui_glass::LiveBackdrop`
+//! viewer, the same find and settings — one `butterglass::LiveBackdrop`
 //! under the central panel makes every floating surface (pill, ledges,
 //! sheets, the on-screen keyboard) refract the page beneath it, and the
 //! chrome modules come from `crate::ui_glass` instead of `crate::ui`.
@@ -73,18 +73,18 @@ pub fn bootstrap_glass(
     uifont::install(&mut fonts);
     // Glass init compiles the shaders once; the sample count must match
     // the host. Our windows never ask for MSAA, so the renderer runs at
-    // one sample (egui_glass treats 0 and 1 alike).
-    egui_glass::init(&rs, 1);
+    // one sample (butterglass treats 0 and 1 alike).
+    butterglass::init(&rs, 1);
     // The live backdrop lays the page out a second time in a twin egui
     // context; it must shape the same Arabic fonts, so it takes the
     // installed definitions.
-    let live = egui_glass::LiveBackdrop::new(&rs, Some(fonts.clone()));
+    let live = butterglass::LiveBackdrop::new(&rs, Some(fonts.clone()));
     cc.egui_ctx.set_fonts(fonts);
     // A flat fallback backdrop in the canvas colour, so glass drawn
     // before (or outside) the live page still has something to refract
     // instead of sampling stale pixels.
     let flat = egui::ColorImage::filled([1, 1], Theme::new(Mode::default()).canvas_bg);
-    egui_glass::set_backdrop(&cc.egui_ctx, &rs, &flat);
+    butterglass::set_backdrop(&cc.egui_ctx, &rs, &flat);
     // Bring the compiled-in MuPDF engine up. The handle is a marker —
     // MuPDF contexts are thread-local and created on demand — so it is
     // not stored.
@@ -318,7 +318,7 @@ pub struct GlassApp {
     dialog: Option<FileDialog>,
     theme_dirty: bool,
     /// The off-screen pass that gives the chrome something to refract.
-    live: egui_glass::LiveBackdrop,
+    live: butterglass::LiveBackdrop,
     /// eframe's wgpu state: the viewers upload their tiles through it as
     /// native textures, so the live backdrop can refract pages.
     rs: egui_wgpu::RenderState,
@@ -336,7 +336,7 @@ enum EmptyAction {
 impl GlassApp {
     fn new_glass(
         rs: egui_wgpu::RenderState,
-        live: egui_glass::LiveBackdrop,
+        live: butterglass::LiveBackdrop,
     ) -> Result<Self, String> {
         let settings = Settings::load();
         // No explicit theme pick (never chosen, or a pre-theme settings
@@ -831,7 +831,7 @@ impl GlassApp {
             let mut fonts = egui::FontDefinitions::default();
             uifont::install(&mut fonts);
             ctx.set_fonts(fonts.clone());
-            self.live = egui_glass::LiveBackdrop::new(&self.rs, Some(fonts));
+            self.live = butterglass::LiveBackdrop::new(&self.rs, Some(fonts));
             log::info!("glass: resumed after a pause; the twin was rebuilt");
         }
         self.last_frame = now;
@@ -916,7 +916,7 @@ impl GlassApp {
                         // The strip itself: one bar of liquid glass the
                         // chips sit on.
                         let strip = ui.max_rect();
-                        egui_glass::paint_glass(ui, strip, &crate::ui_glass::sheet(&self.theme));
+                        butterglass::paint_glass(ui, strip, &crate::ui_glass::sheet(&self.theme));
                         if let Some(a) =
                             crate::ui_glass::tabs::show(ui, &self.theme, &infos, self.active)
                         {
@@ -1000,9 +1000,9 @@ impl GlassApp {
             // desktops at three quarters — the glass still shows the page
             // legibly through its frost.
             #[cfg(target_os = "android")]
-            let quality = egui_glass::LiveBackdropQuality::Performance;
+            let quality = butterglass::LiveBackdropQuality::Performance;
             #[cfg(not(target_os = "android"))]
-            let quality = egui_glass::LiveBackdropQuality::Balanced;
+            let quality = butterglass::LiveBackdropQuality::Balanced;
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(self.theme.canvas_bg))
                 .show(ui, |ui| {
@@ -1203,7 +1203,7 @@ impl GlassApp {
                     .anchor(egui::Align2::CENTER_TOP, [0.0, banner_y])
                     .show(&ctx, |ui| {
                         ui.set_opacity(drop_t.clamp(0.0, 1.0));
-                        egui_glass::Glass::new(
+                        butterglass::Glass::new(
                             crate::ui_glass::chrome(&self.theme).with_corner_radius(18.0),
                         )
                         .inner_margin(egui::Margin::symmetric(16, 10))

@@ -276,17 +276,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
+name = "butterglass"
+version = "0.3.0"
+dependencies = [
+ "bytemuck",
+ "egui",
+ "egui-wgpu",
+ "wgpu",
+]
+
+[[package]]
 name = "butterpdf"
 version = "9.0.1"
 dependencies = [
  "android-activity",
  "android_logger",
+ "butterglass",
  "cosmic-text",
  "directories",
  "eframe",
  "egui",
  "egui-wgpu",
- "egui_glass",
  "env_logger",
  "flume",
  "fontdb",
@@ -774,17 +784,6 @@ dependencies = [
  "web-time",
  "windows-sys 0.61.2",
  "winit",
-]
-
-[[package]]
-name = "egui_glass"
-version = "0.2.0"
-source = "git+https://github.com/Disortion/butterpdf.git?branch=egui-glass-0.38#5301907693259256304be646052ad7f4eb9a69fd"
-dependencies = [
- "bytemuck",
- "egui",
- "egui-wgpu",
- "wgpu",
 ]
 
 [[package]]

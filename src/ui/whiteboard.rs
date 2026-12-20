@@ -1042,7 +1042,7 @@ fn ledge_shell<R>(
 ) -> egui::InnerResponse<R> {
     #[cfg(feature = "glass")]
     {
-        egui_glass::Glass::new(crate::ui_glass::chrome(theme).with_corner_radius(radius))
+        butterglass::Glass::new(crate::ui_glass::chrome(theme).with_corner_radius(radius))
             .inner_margin(margin)
             .show(ui, content)
     }

@@ -323,7 +323,7 @@ fn paint_shell(ui: &Ui, theme: &Theme, bar: Rect) {
     let _ = radius;
     // The ledge is a capsule of liquid glass; the material carries its
     // own shadow and rim.
-    egui_glass::paint_glass(ui, bar, &super::chrome(theme).capsule());
+    butterglass::paint_glass(ui, bar, &super::chrome(theme).capsule());
     p.rect_stroke(
         bar,
         radius,

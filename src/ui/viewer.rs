@@ -94,7 +94,7 @@ impl TileImage {
     fn free(&self, tiles: &GlassTiles) {
         #[cfg(feature = "glass")]
         if let (Self::Native { id, .. }, Some(rs)) = (self, &tiles.rs) {
-            egui_glass::free_native_texture_id(rs, id);
+            butterglass::free_native_texture_id(rs, id);
         }
     }
 }
@@ -1888,7 +1888,7 @@ impl TileImage {
             },
         );
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let id = egui_glass::register_native_texture(rs, &view);
+        let id = butterglass::register_native_texture(rs, &view);
         TileImage::Native { bytes, texture, id }
     }
 }

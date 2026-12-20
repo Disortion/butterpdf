@@ -2,7 +2,7 @@
 //!
 //! Every module here is the classic one from `crate::ui` — same layout,
 //! same measurements, same controls — with its chrome surfaces painted by
-//! [`egui_glass`] instead of opaque fills. The engine modules (viewer,
+//! [`butterglass`] instead of opaque fills. The engine modules (viewer,
 //! whiteboard surface, gestures, ink, search) are shared outright; only
 //! the chrome is mirrored here.
 
@@ -16,7 +16,7 @@ pub mod toolbar;
 pub mod toolpill;
 
 use crate::ui::theme::Theme;
-use egui_glass::GlassStyle;
+use butterglass::GlassStyle;
 
 /// The glass material the pill, ledges and cards are made of: Apple's
 /// "regular" glass, tinted the way the app's theme reads (a dark lift

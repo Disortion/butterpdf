@@ -25,6 +25,10 @@ env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: "-D warnings"
 
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   lint-and-test:
     name: Lint + test (ubuntu)
@@ -59,7 +63,21 @@ jobs:
       # The Liquid Glass interface is a separate, feature-gated program
       # (egui on the wgpu renderer); lint it too so it cannot rot unseen.
       - name: clippy (glass interface)
-        run: cargo clippy --features glass --bin butterpdf-glass --no-deps -- -D warnings
+        run: |
+          set -o pipefail
+          cargo clippy --features glass --bin butterpdf-glass --no-deps -- -D warnings 2>&1 | tee clippy-glass.log
+      # A failed lint's output is only in the job log, which is awkward to
+      # get at from outside the Actions UI: put the tail on the pull request.
+      - name: clippy (glass interface) failure, on the PR
+        if: failure() && github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f clippy-glass.log ]; then
+            { echo '`clippy (glass interface)` failed:'; echo; echo '```'; grep -v '^\s*\(Compiling\|Checking\|Downloaded\|Downloading\)' clippy-glass.log | tail -c 6000; echo '```'; } > clippy-comment.md
+            gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --body-file clippy-comment.md
+          fi
       - name: Build
         run: cargo build --workspace
       - name: Test

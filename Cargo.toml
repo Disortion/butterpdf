@@ -29,12 +29,12 @@ desktop-bin = []
 # the sample PDFs in tests/fixtures.
 fixture-pdfs = []
 # The Liquid Glass interface: the classic UI with its chrome re-drawn as
-# Apple-style liquid glass (egui_glass, wgpu paint callbacks). On the
+# Apple-style liquid glass (butterglass, wgpu paint callbacks). On the
 # desktop it is the `butterpdf-glass` program; on Android it is compiled
 # into the one `libbutterpdf.so` (release APKs enable it — see
 # scripts/make_apk.py) and android_main starts whichever interface the
 # saved choice names, on the renderer it needs (glass: wgpu).
-glass = ["dep:egui_glass", "dep:egui-wgpu", "dep:wgpu", "eframe/wgpu"]
+glass = ["dep:butterglass", "dep:egui-wgpu", "dep:wgpu", "eframe/wgpu"]
 
 [[bin]]
 name = "butterpdf"
@@ -100,9 +100,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 directories = "6"            # per-user config/cache dirs (no admin needed)
 thiserror = "2"
-# Liquid Glass on egui (MIT), from our egui-0.38 backport branch of
-# heonny/egui-glass. Used only by the glass interface and its shell.
-egui_glass = { git = "https://github.com/Disortion/butterpdf.git", branch = "egui-glass-0.38", optional = true }
+# Liquid Glass on egui: our own one-pass renderer in crates/butterglass,
+# derived from heonny/egui-glass (MIT). Used only by the glass interface.
+butterglass = { path = "crates/butterglass", optional = true }
 # The glass interface talks to eframe's wgpu renderer directly: it
 # uploads PDF tiles as native textures (so the live backdrop can refract
 # them) and needs the RenderState.
