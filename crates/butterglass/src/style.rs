@@ -1,0 +1,298 @@
+use egui::{Color32, Vec2};
+
+/// System accessibility settings that modify the material (Apple: Reduced
+/// Transparency, Increased Contrast, Reduced Motion). Set them once with
+/// [`crate::set_accessibility`]; every glass surface picks them up.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Accessibility {
+    /// Frostier glass that hides more of what is behind it.
+    pub reduce_transparency: bool,
+    /// Predominantly black or white glass with a contrasting border.
+    pub increase_contrast: bool,
+    /// Less intense effects and no elastic properties (no touch glow).
+    pub reduce_motion: bool,
+}
+
+/// Visual parameters of a glass surface. All lengths are in logical points.
+///
+/// The values are for a *small* control (a pill, a button). Surfaces that
+/// are [`size_adaptive`](Self::size_adaptive) get thicker as they grow:
+/// deeper shadow, stronger lensing, softer scatter.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GlassStyle {
+    /// Corner radius. Use [`f32::INFINITY`] for a capsule.
+    pub corner_radius: f32,
+    /// Continuous-corner smoothing, 0 = circular arc, 1 = fully smoothed.
+    /// 0.6 matches the look of iOS continuous corners.
+    pub corner_smoothing: f32,
+    /// Backdrop blur radius.
+    pub blur: f32,
+    /// Maximum displacement of the backdrop at the edge (lens effect).
+    pub refraction: f32,
+    /// Width of the lens zone measured inwards from the edge.
+    pub edge_width: f32,
+    /// Chromatic dispersion inside the lens zone, 0..=1.
+    pub chromatic: f32,
+    /// Tint mixed over the backdrop; alpha is the mix amount.
+    pub tint: Color32,
+    /// Backdrop brightness multiplier.
+    pub brightness: f32,
+    /// Backdrop saturation multiplier.
+    pub saturation: f32,
+    /// Rim-light strength, 0..=1.
+    pub specular: f32,
+    /// Inner border strength, 0..=1.
+    pub border: f32,
+    /// Drop shadow strength, 0..=1. The shadow adapts to what is behind it.
+    pub shadow: f32,
+    /// Drop shadow blur radius.
+    pub shadow_radius: f32,
+    /// How far the shadow is pushed down.
+    pub shadow_offset: f32,
+    /// How far the shadow shape grows beyond the glass before it is blurred.
+    pub shadow_spread: f32,
+    /// The Clear variant's dimming layer, 0..=1 (1 = the 35% black layer
+    /// Apple recommends over bright content).
+    pub dim: f32,
+    /// 0..=1: how far the glass has materialized. Glass appears by gaining
+    /// its lensing rather than by fading; animate this from 0 to 1.
+    pub appear: f32,
+    /// Light-on-dark scheme: labels on it are light, hover fills are white.
+    pub dark_scheme: bool,
+    /// Whether the material gets thicker with size ([`Self::for_size`]).
+    pub size_adaptive: bool,
+}
+
+impl Default for GlassStyle {
+    fn default() -> Self {
+        Self::regular()
+    }
+}
+
+impl GlassStyle {
+    /// Apple's *Regular* variant, light scheme: the versatile one. It blurs
+    /// and lifts the content behind it so anything can sit on top, lenses
+    /// the edge, catches a rim light and grounds itself with a shadow that
+    /// is stronger over busy content.
+    pub const fn regular() -> Self {
+        Self {
+            corner_radius: 22.0,
+            corner_smoothing: 0.6,
+            blur: 12.0,
+            refraction: 16.0,
+            edge_width: 10.0,
+            chromatic: 0.25,
+            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 46),
+            brightness: 1.05,
+            saturation: 1.25,
+            specular: 0.55,
+            border: 0.35,
+            shadow: 0.10,
+            shadow_radius: 20.0,
+            shadow_offset: 5.0,
+            shadow_spread: 0.0,
+            dim: 0.0,
+            appear: 1.0,
+            dark_scheme: false,
+            size_adaptive: true,
+        }
+    }
+
+    /// *Regular*, dark scheme: dimmed content with a faint white lift, so
+    /// chrome still reads as chrome on a dark page, not as a hole in it.
+    pub const fn regular_dark() -> Self {
+        Self {
+            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 22),
+            brightness: 0.78,
+            saturation: 1.2,
+            specular: 0.5,
+            border: 0.4,
+            shadow: 0.22,
+            dark_scheme: true,
+            ..Self::regular()
+        }
+    }
+
+    /// Apple's *Clear* variant: permanently more transparent, no frost, for
+    /// controls over media-rich content. Give it [`Self::with_dim`] over
+    /// bright content or its labels lose legibility. Never mix it with
+    /// *Regular* in one interface.
+    pub const fn clear() -> Self {
+        Self {
+            blur: 2.0,
+            refraction: 24.0,
+            edge_width: 30.0,
+            chromatic: 0.35,
+            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 14),
+            ..Self::regular()
+        }
+    }
+
+    /// *Regular* for large surfaces with a lot of text on them (sidebars,
+    /// sheets, menus): more frost for legibility, a gentle lens at the
+    /// edge, a deeper, softer shadow. Thickness is already built in, so it
+    /// is not size-adaptive.
+    pub const fn panel() -> Self {
+        Self {
+            corner_radius: 28.0,
+            blur: 30.0,
+            refraction: 14.0,
+            edge_width: 18.0,
+            chromatic: 0.1,
+            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 96),
+            brightness: 1.0,
+            saturation: 1.2,
+            specular: 0.35,
+            border: 0.3,
+            shadow: 0.14,
+            shadow_radius: 28.0,
+            shadow_offset: 8.0,
+            size_adaptive: false,
+            ..Self::regular()
+        }
+    }
+
+    /// [`Self::panel`], dark scheme.
+    pub const fn panel_dark() -> Self {
+        Self {
+            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 20),
+            brightness: 0.7,
+            saturation: 1.1,
+            specular: 0.3,
+            border: 0.35,
+            shadow: 0.3,
+            dark_scheme: true,
+            ..Self::panel()
+        }
+    }
+
+    /// Alias of [`Self::regular_dark`].
+    pub const fn dark() -> Self {
+        Self::regular_dark()
+    }
+
+    /// Sets the corner radius in logical points; infinity requests a capsule.
+    pub const fn with_corner_radius(mut self, radius: f32) -> Self {
+        self.corner_radius = radius;
+        self
+    }
+
+    /// Rounds the ends to half the surface's shorter dimension.
+    pub const fn capsule(self) -> Self {
+        self.with_corner_radius(f32::INFINITY)
+    }
+
+    /// Sets the overlay colour; alpha controls how much tint is mixed in.
+    /// Tint only the one primary action of a screen.
+    pub const fn with_tint(mut self, tint: Color32) -> Self {
+        self.tint = tint;
+        self
+    }
+
+    /// Sets the Clear variant's dimming layer, 0..=1.
+    pub const fn with_dim(mut self, dim: f32) -> Self {
+        self.dim = dim;
+        self
+    }
+
+    /// Sets how far the glass has materialized, 0..=1.
+    pub const fn with_appear(mut self, appear: f32) -> Self {
+        self.appear = appear;
+        self
+    }
+
+    /// True when labels on this glass must be light.
+    pub fn is_dark(&self) -> bool {
+        let [r, g, b, a] = self.tint.to_array();
+        self.dark_scheme
+            || (a >= 60
+                && (0.2126 * r as f32 + 0.7152 * g as f32 + 0.0722 * b as f32) < 0.5 * a as f32)
+    }
+
+    /// The material at a given size. Small glass stays light; as it grows
+    /// it simulates a thicker slab: deeper, richer shadow, more pronounced
+    /// lensing and refraction, a softer scattering of light.
+    pub fn for_size(mut self, size: Vec2) -> Self {
+        if !self.size_adaptive {
+            return self;
+        }
+        let t = ((size.x.min(size.y) - 56.0) / (360.0 - 56.0)).clamp(0.0, 1.0);
+        let t = t * t * (3.0 - 2.0 * t);
+        self.refraction *= 1.0 + 0.5 * t;
+        self.edge_width *= 1.0 + 0.8 * t;
+        self.blur *= 1.0 + 0.6 * t;
+        self.shadow *= 1.0 + 0.6 * t;
+        self.shadow_radius *= 1.0 + 0.8 * t;
+        self.shadow_offset *= 1.0 + t;
+        self
+    }
+
+    /// The material under the system accessibility settings: Reduced
+    /// Transparency makes it frostier, Increased Contrast makes it
+    /// predominantly black or white with a contrasting border, Reduced
+    /// Motion drops the materialize animation.
+    pub fn with_accessibility(mut self, a: Accessibility) -> Self {
+        let (r, g, b): (u8, u8, u8) = if self.dark_scheme {
+            (24, 24, 26)
+        } else {
+            (255, 255, 255)
+        };
+        if a.reduce_transparency {
+            self.blur = self.blur.max(40.0);
+            self.refraction *= 0.3;
+            self.chromatic = 0.0;
+            self.saturation = 1.0;
+            self.tint = Color32::from_rgba_unmultiplied(r, g, b, 184);
+        }
+        if a.increase_contrast {
+            self.refraction = 0.0;
+            self.chromatic = 0.0;
+            self.specular = 0.0;
+            self.saturation = 1.0;
+            self.border = 1.0;
+            self.tint = Color32::from_rgba_unmultiplied(r, g, b, 236);
+        }
+        if a.reduce_motion {
+            self.appear = 1.0;
+        }
+        self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bigger_glass_is_thicker() {
+        let small = GlassStyle::regular().for_size(Vec2::splat(44.0));
+        let big = GlassStyle::regular().for_size(Vec2::splat(400.0));
+        assert_eq!(small, GlassStyle::regular());
+        assert!(big.refraction > small.refraction);
+        assert!(big.shadow_radius > small.shadow_radius);
+        assert!(big.blur > small.blur);
+    }
+
+    #[test]
+    fn panels_keep_their_own_thickness() {
+        let p = GlassStyle::panel();
+        assert_eq!(p.for_size(Vec2::splat(400.0)), p);
+    }
+
+    #[test]
+    fn increased_contrast_is_nearly_opaque_with_a_border() {
+        let s = GlassStyle::regular().with_accessibility(Accessibility {
+            increase_contrast: true,
+            ..Default::default()
+        });
+        assert!(s.tint.a() > 200);
+        assert_eq!(s.border, 1.0);
+        assert_eq!(s.refraction, 0.0);
+    }
+
+    #[test]
+    fn dark_scheme_wants_light_labels() {
+        assert!(GlassStyle::regular_dark().is_dark());
+        assert!(!GlassStyle::regular().is_dark());
+    }
+}

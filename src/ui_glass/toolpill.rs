@@ -106,7 +106,7 @@ pub fn show(
         .show(ctx, |ui| {
             ui.set_opacity(opacity);
             ui.allocate_rect(pill, Sense::hover());
-            egui_glass::paint_glass(ui, pill, &super::chrome(theme).capsule());
+            butterglass::paint_glass(ui, pill, &super::chrome(theme).capsule());
 
             let inner = pill.shrink2(vec2(PAD_X, PAD_Y));
             let mut row = ui.new_child(
@@ -166,7 +166,7 @@ pub fn show(
             .constrain(false)
             .show(ctx, |ui| {
                 ui.set_opacity(opacity);
-                egui_glass::Glass::new(super::chrome(theme).with_corner_radius(22.0))
+                butterglass::Glass::new(super::chrome(theme).with_corner_radius(22.0))
                     .inner_margin(Margin::same(CARD_PAD as i8))
                     .show(ui, |ui| {
                         ui.set_width(WIDTH - 2.0 * CARD_PAD);

@@ -383,7 +383,7 @@ impl FilePicker {
 
         // Header: the way back (folders only), the title, close — a
         // strip of liquid glass over the list.
-        egui_glass::Glass::new(super::sheet(theme))
+        butterglass::Glass::new(super::sheet(theme))
             .inner_margin(egui::Margin::symmetric(10, 8))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -581,7 +581,7 @@ impl FilePicker {
             egui::Frame::new()
                 .outer_margin(egui::Margin::symmetric(pad as i8, 0))
                 .show(ui, |ui| {
-                    egui_glass::Glass::new(super::chrome(theme).with_corner_radius(14.0))
+                    butterglass::Glass::new(super::chrome(theme).with_corner_radius(14.0))
                         .inner_margin(egui::Margin::same(14))
                         .show(ui, |ui| {
                             ui.set_width((inner_w - 28.0).max(100.0));

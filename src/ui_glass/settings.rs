@@ -74,7 +74,7 @@ pub fn show(
         .show(ctx, |ui| {
             // The sheet itself: frosted liquid glass, one surface behind
             // everything the window scrolls across it.
-            egui_glass::paint_glass(ui, ui.max_rect(), &super::sheet(theme));
+            butterglass::paint_glass(ui, ui.max_rect(), &super::sheet(theme));
             egui::Frame::new()
                 .inner_margin(egui::Margin::same(18))
                 .show(ui, |ui| {

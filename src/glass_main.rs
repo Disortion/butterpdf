@@ -1,7 +1,7 @@
 //! ButterPDF, Liquid Glass edition — desktop entry point.
 //!
 //! The interface lives in `butterpdf::app_glass` (`src/app_glass.rs`): the
-//! classic shell with its chrome re-drawn as liquid glass (egui_glass on
+//! classic shell with its chrome re-drawn as liquid glass (butterglass on
 //! the wgpu renderer). Android's entry point is `android_main`
 //! (`src/platform_android.rs`), which starts the same shell on the same
 //! renderer; this file is the desktop program only (see Cargo.toml: the
