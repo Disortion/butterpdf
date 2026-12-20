@@ -361,6 +361,11 @@ fn frame_signature(frame: &FrameData, size: [u32; 2]) -> u64 {
                     v.color.to_array().hash(&mut h);
                 }
             }
+            Primitive::Clear(rect) => {
+                for v in [rect.min.x, rect.min.y, rect.max.x, rect.max.y] {
+                    v.to_bits().hash(&mut h);
+                }
+            }
             Primitive::Callback(_) => {
                 return ALWAYS_NEW.fetch_add(1, Ordering::Relaxed) ^ 0x9e37_79b9_7f4a_7c15;
             }
