@@ -202,7 +202,6 @@ fn page_dial(
             st.open_keypad();
         }
     }
-    let hovered = resp.hovered();
     let _ = resp.on_hover_text("Go to page (Ctrl+G)");
 
     let typing = st.keypad_open && !st.keypad_value.is_empty();
@@ -212,13 +211,6 @@ fn page_dial(
     butterglass::paint_glass(ui, rect, &super::chrome(theme).with_corner_radius(12.0));
     if st.keypad_open {
         painter.rect_stroke(rect, 12, Stroke::new(2.0, theme.accent), StrokeKind::Inside);
-    } else if hovered {
-        painter.rect_stroke(
-            rect,
-            12,
-            Stroke::new(1.0, theme.hairline),
-            StrokeKind::Inside,
-        );
     }
 
     let number = if typing {
@@ -437,13 +429,10 @@ fn icon_key(
     };
     let (rect, resp) = ui.allocate_exact_size(size, sense);
     if ui.is_rect_visible(rect) {
-        let p = ui.painter();
-        let bg = if resp.hovered() || resp.is_pointer_button_down_on() {
-            theme.hairline
-        } else {
-            fill
-        };
-        p.rect_filled(rect, 12, bg);
+        if enabled {
+            let lit = (fill.a() != 0).then(|| super::lens::selected(theme));
+            super::lens::highlight(ui, &resp, rect, 12.0, theme, lit);
+        }
         let c = if enabled {
             icon_col
         } else {

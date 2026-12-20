@@ -262,12 +262,21 @@ fn icon_key(
 /// The key surface: a quiet tile that tints on hover/press, accent when the
 /// key is the search action.
 fn paint_key(ui: &egui::Ui, theme: &Theme, rect: egui::Rect, hot: bool, accent: bool) {
-    let bg = if accent {
-        theme.accent
+    // The tile itself stays quiet; under a finger it gains glass, and the
+    // search key is the one tinted action.
+    ui.painter().rect_filled(rect, 8.0, theme.key_bg);
+    if accent {
+        butterglass::paint_glass(
+            ui,
+            rect,
+            &super::lens::lozenge_style(theme, Some(super::lens::prominent(theme)))
+                .with_corner_radius(8.0),
+        );
     } else if hot {
-        theme.hairline
-    } else {
-        theme.key_bg
-    };
-    ui.painter().rect_filled(rect, 8.0, bg);
+        butterglass::paint_glass(
+            ui,
+            rect,
+            &super::lens::lozenge_style(theme, None).with_corner_radius(8.0),
+        );
+    }
 }

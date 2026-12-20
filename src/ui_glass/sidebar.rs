@@ -8,7 +8,7 @@ use egui::{pos2, vec2, Align2, Color32, FontId, Rect, RichText, Sense};
 
 use crate::search::SearchHit;
 use crate::ui::field::TextField;
-use crate::ui::icons::{self, Icon};
+use crate::ui::icons::Icon;
 use crate::ui::theme::Theme;
 use crate::ui_glass::osk;
 
@@ -64,7 +64,7 @@ pub fn show(ui: &mut egui::Ui, theme: &Theme, st: &mut SidebarState) -> Option<S
                 } else {
                     (theme.bar_text_muted, Color32::TRANSPARENT)
                 };
-                if icons::button(ui, Icon::Keyboard, kb_color, kb_fill, 44.0, true)
+                if super::lens::button(ui, theme, Icon::Keyboard, kb_color, kb_fill, 44.0, true)
                     .on_hover_text("Keyboard: Arabic / Latin / digits")
                     .clicked()
                 {
@@ -73,8 +73,9 @@ pub fn show(ui: &mut egui::Ui, theme: &Theme, st: &mut SidebarState) -> Option<S
                         ui.memory_mut(|m| m.surrender_focus(field_id));
                     }
                 }
-                if icons::button(
+                if super::lens::button(
                     ui,
+                    theme,
                     Icon::Close,
                     theme.bar_text_muted,
                     Color32::TRANSPARENT,
@@ -147,16 +148,21 @@ fn result_row(ui: &mut egui::Ui, theme: &Theme, selected: bool, hit: &SearchHit)
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::click());
     if ui.is_rect_visible(rect) {
         let p = ui.painter_at(rect);
+        super::lens::highlight(
+            ui,
+            &resp,
+            rect,
+            14.0,
+            theme,
+            selected.then(|| super::lens::selected(theme)),
+        );
         if selected {
-            p.rect_filled(rect, 10.0, theme.accent.gamma_multiply(0.10));
             // small accent bar on the left edge, clear of the rounded corners
             let bar = Rect::from_min_max(
                 pos2(rect.left(), rect.top() + 10.0),
                 pos2(rect.left() + 3.0, rect.bottom() - 10.0),
             );
             p.rect_filled(bar, 1.0, theme.accent);
-        } else if resp.hovered() {
-            p.rect_filled(rect, 10.0, theme.key_bg);
         }
         let snippet_font = FontId::proportional(13.0);
         let max_w = (rect.width() - 28.0).max(20.0);
