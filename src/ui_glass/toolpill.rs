@@ -347,7 +347,6 @@ fn menu_row(ui: &mut Ui, theme: &Theme, icon: Icon, label: &str, enabled: bool) 
     if enabled {
         super::lens::highlight(ui, &resp, rect, 14.0, theme, None);
     }
-    let p = ui.painter();
     let color = if enabled {
         theme.bar_text
     } else {

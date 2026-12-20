@@ -8,7 +8,7 @@ use egui::{pos2, vec2, Align2, Color32, FontId, Rect, RichText, Sense};
 
 use crate::search::SearchHit;
 use crate::ui::field::TextField;
-use crate::ui::icons::{self, Icon};
+use crate::ui::icons::Icon;
 use crate::ui::theme::Theme;
 use crate::ui_glass::osk;
 
