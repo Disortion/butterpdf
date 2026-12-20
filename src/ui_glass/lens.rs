@@ -9,9 +9,11 @@
 //! nothing here draws a flat highlight.
 
 use butterglass::GlassStyle;
-use egui::{Color32, Rect, Response, Sense, Ui, Vec2};
+use egui::{pos2, vec2, Color32, FontId, Rect, Response, Sense, Ui, Vec2};
 
+use crate::ui::font as uifont;
 use crate::ui::icons::{self, Icon};
+use crate::ui::segmented::glide;
 use crate::ui::theme::Theme;
 
 /// The glass that lifts under a touch.
@@ -153,4 +155,128 @@ pub fn button(
         Some(resting(theme))
     };
     icon_button(ui, theme, icon, color, size, enabled, lit)
+}
+
+/// The quiet glass capsule a segmented pill sits in.
+pub fn track_style(theme: &Theme) -> GlassStyle {
+    let dark = theme.mode.is_dark();
+    let base = if dark {
+        GlassStyle::regular_dark()
+    } else {
+        GlassStyle::regular()
+    };
+    GlassStyle {
+        tint: if dark {
+            Color32::from_white_alpha(14)
+        } else {
+            Color32::from_white_alpha(36)
+        },
+        shadow: 0.05,
+        shadow_radius: 8.0,
+        shadow_offset: 2.0,
+        size_adaptive: false,
+        ..base
+    }
+    .capsule()
+}
+
+/// The thumb of a pill: a lens of glass over the chosen segment. While it is
+/// held (`held` 0..=1, spring-eased by the caller or here) it lifts: it
+/// grows past the track, magnifies and refracts harder, the way Apple's
+/// controls rise under a finger. `tall` is how much taller than wide it
+/// may grow (0 keeps it inside a strip that would clip it).
+pub fn thumb(ui: &Ui, theme: &Theme, rect: Rect, held: f32, tall: f32) {
+    ui.painter().add(thumb_shape(ui, theme, rect, held, tall));
+}
+
+/// [`thumb`] as a shape, for a paint slot reserved behind other widgets.
+pub fn thumb_shape(ui: &Ui, theme: &Theme, rect: Rect, held: f32, tall: f32) -> egui::Shape {
+    let lift = super::ease_out_back(held).clamp(0.0, 1.15);
+    let grown = Rect::from_center_size(
+        rect.center(),
+        rect.size() * vec2(1.0 + 0.16 * lift, 1.0 + tall * lift),
+    );
+    let mut style = lozenge_style(theme, None);
+    style.magnify = 0.02 + 0.06 * held;
+    style.refraction *= 1.0 + 0.5 * held;
+    style.shadow = 0.12 + 0.12 * held;
+    butterglass::shape(ui, grown, &style.capsule())
+}
+
+/// Equal-width choices in a glass capsule. The thumb is a lens of glass:
+/// press anywhere and it follows your finger (and lifts), let go and it
+/// settles on the nearest choice. Returns the index chosen when it differs
+/// from `selected`.
+pub fn segmented(
+    ui: &mut Ui,
+    theme: &Theme,
+    name: &str,
+    labels: &[&str],
+    selected: usize,
+    size: Vec2,
+) -> Option<usize> {
+    let (track, resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
+    let inset = (size.y * 0.09).clamp(3.0, 4.0);
+    let n = labels.len().max(1);
+    let seg_w = (track.width() - 2.0 * inset) / n as f32;
+    let last = (n - 1) as f32;
+    let ctx = ui.ctx().clone();
+    let held_t = resp.id.with("held-t");
+    let down = resp.is_pointer_button_down_on();
+
+    // Where on the track the finger is, in segments.
+    if down {
+        if let Some(pos) = resp.interact_pointer_pos() {
+            let t = ((pos.x - track.left() - inset) / seg_w - 0.5).clamp(0.0, last);
+            ctx.data_mut(|d| d.insert_temp(held_t, t));
+        }
+    }
+    let mut chosen = None;
+    if resp.drag_stopped() || resp.clicked() {
+        let t = ctx
+            .data(|d| d.get_temp::<f32>(held_t))
+            .unwrap_or(selected as f32);
+        let idx = (t.round().max(0.0) as usize).min(n - 1);
+        if idx != selected {
+            chosen = Some(idx);
+        }
+    }
+    // The thumb chases the finger while held and the choice after it.
+    let target = if down {
+        ctx.data(|d| d.get_temp::<f32>(held_t))
+            .unwrap_or(selected as f32)
+    } else {
+        chosen.map_or(selected as f32, |i| i as f32)
+    };
+    let t = glide(&ctx, name, target).clamp(-0.05, last + 0.05);
+    let held = ctx.animate_value_with_time(resp.id.with("held"), f32::from(down), 0.14);
+
+    if ui.is_rect_visible(track) {
+        butterglass::paint_glass(ui, track, &track_style(theme));
+        let thumb_rect = Rect::from_min_size(
+            pos2(track.left() + inset + t * seg_w, track.top() + inset),
+            vec2(seg_w, size.y - 2.0 * inset),
+        );
+        thumb(ui, theme, thumb_rect, held, 0.5);
+
+        let font_size = (size.y * 0.33).clamp(13.0, 15.5);
+        let shown = (t.round().max(0.0) as usize).min(n - 1);
+        for (i, label) in labels.iter().enumerate() {
+            let seg = Rect::from_min_size(
+                pos2(track.left() + inset + i as f32 * seg_w, track.top()),
+                vec2(seg_w, size.y),
+            );
+            let (font, color) = if i == shown {
+                (FontId::new(font_size, uifont::semibold()), theme.bar_text)
+            } else {
+                (FontId::proportional(font_size), theme.bar_text_muted)
+            };
+            let galley = ui
+                .painter()
+                .layout_no_wrap((*label).to_owned(), font, color);
+            let pos = seg.center() - galley.size() / 2.0;
+            ui.painter().galley(pos, galley, color);
+        }
+    }
+    chosen
 }

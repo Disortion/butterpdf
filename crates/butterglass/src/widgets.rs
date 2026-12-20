@@ -100,31 +100,54 @@ fn flexed(rect: Rect, illum: &Illum) -> Rect {
         .translate(lean * (2.0 * a))
 }
 
+/// The glass shape for `rect`, to put into a reserved paint slot (behind
+/// controls that are laid out afterwards) with `Painter::set`.
+pub fn shape(ui: &Ui, rect: Rect, style: &GlassStyle) -> Shape {
+    glass_shape(ui, rect, style)
+}
+
 fn glass_shape(ui: &Ui, rect: Rect, style: &GlassStyle) -> Shape {
     let ctx = ui.ctx();
     let acc = accessibility(ctx);
+    // A layer that is drawn scaled or moved (a pill that is held, lifting)
+    // carries its glass with it: the shader works in screen space, so the
+    // shape is mapped through the layer's transform, and its lengths grow
+    // with the scale.
+    let transform = ctx
+        .layer_transform_to_global(ui.layer_id())
+        .unwrap_or_default();
     // Thickness grows with size, then the accessibility settings modify it.
-    let style = style.for_size(rect.size()).with_accessibility(acc);
+    let style = style
+        .for_size(rect.size())
+        .with_accessibility(acc)
+        .scaled(transform.scaling);
     let illum = illumination(ctx, rect, acc.reduce_motion);
     let rect = flexed(rect, &illum);
+    let screen_rect = transform * rect;
     let (backdrop_rect, fill) = match crate::live::live_state(ctx) {
         Some(live) => (live.screen_rect, Color32::TRANSPARENT),
         None => backdrop_state(ctx)
             .map(|s| (s.rect, s.fill))
-            .unwrap_or((rect, Color32::TRANSPARENT)),
+            .unwrap_or((screen_rect, Color32::TRANSPARENT)),
     };
     let margin = style.shadow_radius * 1.5 + style.shadow_offset;
     let callback = GlassCallback::new(
-        rect,
+        screen_rect,
         backdrop_rect,
         fill,
         style,
-        illum,
+        Illum {
+            pos: transform * illum.pos,
+            amount: illum.amount,
+            radius: illum.radius * transform.scaling,
+        },
         ui.painter().opacity(),
         ctx.cumulative_pass_nr(),
     );
+    // egui maps the callback's viewport through the layer transform itself,
+    // so it is given in the layer's own coordinates.
     Shape::Callback(egui_wgpu::Callback::new_paint_callback(
-        rect.expand(margin),
+        rect.expand(margin / transform.scaling.max(0.01)),
         callback,
     ))
 }

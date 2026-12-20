@@ -24,7 +24,7 @@ struct Uniforms {
     fx3: vec4<f32>,    // shadow offset, shadow spread, painter opacity, srgb out
     fx4: vec4<f32>,    // light dir x, y, max lod, backdrop scale
     glow: vec4<f32>,   // touch x, y, glow amount, appear (0 = not yet, 1 = there)
-    extra: vec4<f32>,  // dim, glow radius, 0, 0
+    extra: vec4<f32>,  // dim, glow radius, magnify, 0
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
@@ -153,6 +153,9 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let t = clamp((d + edge_w) / edge_w, 0.0, 1.0);
     let lens = (1.0 - sqrt(max(1.0 - t * t, 0.0))) * appear;
     let disp = nrm * u.shape.w * lens;
+    // A thick lens magnifies: what is behind it is sampled a little closer
+    // to the middle than where it sits.
+    let pm = center + (p - center) * (1.0 - u.extra.z);
 
     let lod = clamp(log2(max(u.fx1.x * u.fx4.w * 0.5, 1.0)), 0.0, u.fx4.z);
     var col: vec3<f32>;
@@ -160,14 +163,14 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         // Dispersion: the red and blue taps ride a little further/shorter
         // along the lens; the (blurred) green tap carries the frost.
         let k = u.fx1.y * 0.5;
-        let g = sample_backdrop(p + disp, lod);
+        let g = sample_backdrop(pm + disp, lod);
         col = vec3<f32>(
-            tap(p + disp * (1.0 + k), lod).r,
+            tap(pm + disp * (1.0 + k), lod).r,
             g.g,
-            tap(p + disp * (1.0 - k), lod).b,
+            tap(pm + disp * (1.0 - k), lod).b,
         );
     } else {
-        col = sample_backdrop(p + disp, lod);
+        col = sample_backdrop(pm + disp, lod);
     }
 
     // Vibrancy: saturation + brightness; the Clear variant's dimming layer
@@ -187,7 +190,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let curv = 4.0 * nrm.x * nrm.x * nrm.y * nrm.y;
     if (band > 0.0 && u.fx2.x > 0.0) {
         let mirror = tap(p + nrm * (2.0 * depth + 2.0), min(lod + 1.0, u.fx4.z));
-        col = mix(col, mirror * 1.08 + vec3<f32>(0.05), band * u.fx2.x * 0.32 * (0.45 + 0.55 * curv));
+        col = mix(col, mirror * 1.08 + vec3<f32>(0.05), band * u.fx2.x * 0.42 * (0.45 + 0.55 * curv));
     }
 
     // Volume: a soft glow from the edges inwards, the top of the slab a

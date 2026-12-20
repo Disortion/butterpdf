@@ -33,4 +33,4 @@ pub use live::LiveBackdrop;
 pub use live_quality::LiveBackdropQuality;
 pub use renderer::init;
 pub use style::{Accessibility, GlassStyle};
-pub use widgets::{accessibility, paint_glass, set_accessibility, Glass};
+pub use widgets::{accessibility, paint_glass, set_accessibility, shape, Glass};

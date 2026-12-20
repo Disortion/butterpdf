@@ -31,6 +31,9 @@ pub struct GlassStyle {
     pub refraction: f32,
     /// Width of the lens zone measured inwards from the edge.
     pub edge_width: f32,
+    /// How much the glass magnifies what is behind it, as a fraction (0.03
+    /// = 3% closer). A thicker lens (held, lifted) magnifies more.
+    pub magnify: f32,
     /// Chromatic dispersion inside the lens zone, 0..=1.
     pub chromatic: f32,
     /// Tint mixed over the backdrop; alpha is the mix amount.
@@ -78,15 +81,16 @@ impl GlassStyle {
         Self {
             corner_radius: 22.0,
             corner_smoothing: 0.6,
-            blur: 12.0,
-            refraction: 16.0,
-            edge_width: 10.0,
-            chromatic: 0.25,
-            tint: Color32::from_rgba_unmultiplied_const(250, 252, 255, 52),
-            brightness: 1.06,
-            saturation: 1.5,
-            specular: 0.6,
-            border: 0.35,
+            blur: 4.5,
+            refraction: 24.0,
+            edge_width: 14.0,
+            magnify: 0.025,
+            chromatic: 0.35,
+            tint: Color32::from_rgba_unmultiplied_const(250, 252, 255, 30),
+            brightness: 1.04,
+            saturation: 1.45,
+            specular: 0.8,
+            border: 0.4,
             shadow: 0.11,
             shadow_radius: 20.0,
             shadow_offset: 5.0,
@@ -102,7 +106,7 @@ impl GlassStyle {
     /// chrome still reads as chrome on a dark page, not as a hole in it.
     pub const fn regular_dark() -> Self {
         Self {
-            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 22),
+            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 14),
             brightness: 0.8,
             saturation: 1.45,
             specular: 0.55,
@@ -119,11 +123,12 @@ impl GlassStyle {
     /// *Regular* in one interface.
     pub const fn clear() -> Self {
         Self {
-            blur: 2.0,
-            refraction: 24.0,
+            blur: 0.5,
+            refraction: 30.0,
             edge_width: 30.0,
-            chromatic: 0.35,
-            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 14),
+            magnify: 0.04,
+            chromatic: 0.4,
+            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 10),
             ..Self::regular()
         }
     }
@@ -135,15 +140,16 @@ impl GlassStyle {
     pub const fn panel() -> Self {
         Self {
             corner_radius: 28.0,
-            blur: 30.0,
-            refraction: 14.0,
-            edge_width: 18.0,
-            chromatic: 0.1,
-            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 96),
+            blur: 16.0,
+            refraction: 18.0,
+            edge_width: 20.0,
+            magnify: 0.012,
+            chromatic: 0.2,
+            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 72),
             brightness: 1.0,
-            saturation: 1.2,
-            specular: 0.35,
-            border: 0.3,
+            saturation: 1.3,
+            specular: 0.55,
+            border: 0.35,
             shadow: 0.14,
             shadow_radius: 28.0,
             shadow_offset: 8.0,
@@ -155,10 +161,10 @@ impl GlassStyle {
     /// [`Self::panel`], dark scheme.
     pub const fn panel_dark() -> Self {
         Self {
-            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 20),
-            brightness: 0.7,
-            saturation: 1.1,
-            specular: 0.3,
+            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 16),
+            brightness: 0.75,
+            saturation: 1.2,
+            specular: 0.45,
             border: 0.35,
             shadow: 0.3,
             dark_scheme: true,
@@ -227,6 +233,22 @@ impl GlassStyle {
         self
     }
 
+    /// The same material on a surface drawn `s` times larger (a layer scaled
+    /// up while it is held): every length grows with it.
+    pub fn scaled(mut self, s: f32) -> Self {
+        if (s - 1.0).abs() < 1e-4 {
+            return self;
+        }
+        self.corner_radius *= s;
+        self.blur *= s;
+        self.refraction *= s;
+        self.edge_width *= s;
+        self.shadow_radius *= s;
+        self.shadow_offset *= s;
+        self.shadow_spread *= s;
+        self
+    }
+
     /// The material under the system accessibility settings: Reduced
     /// Transparency makes it frostier, Increased Contrast makes it
     /// predominantly black or white with a contrasting border, Reduced
@@ -239,6 +261,7 @@ impl GlassStyle {
         };
         if a.reduce_transparency {
             self.blur = self.blur.max(40.0);
+            self.magnify = 0.0;
             self.refraction *= 0.3;
             self.chromatic = 0.0;
             self.saturation = 1.0;

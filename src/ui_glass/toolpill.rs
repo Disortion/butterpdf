@@ -19,7 +19,6 @@ use egui::{
 use crate::ui::font as uifont;
 use crate::ui::icons::{self, Icon};
 use crate::ui::motion;
-use crate::ui::segmented::segmented;
 use crate::ui::theme::Theme;
 use crate::ui::toolbar::ToolbarAction;
 
@@ -111,6 +110,19 @@ pub fn show(
     };
     let pill = Rect::from_min_size(pos2(x0, TOP + slide), vec2(WIDTH, HEIGHT));
     let opacity = presence.clamp(0.0, 1.0);
+    // Held, the pill lifts: the whole layer, glass included, scales up about
+    // its middle with a springy overshoot, and settles back when let go.
+    let held = ctx.input(|i| {
+        i.pointer.any_down() && i.pointer.press_origin().is_some_and(|o| pill.contains(o))
+    }) && !butterglass::accessibility(ctx).reduce_motion;
+    let lift = ctx.animate_value_with_time(Id::unique("tool-pill-held"), f32::from(held), 0.16);
+    let scale = 1.0 + 0.10 * super::ease_out_back(lift).clamp(0.0, 1.2);
+    if (scale - 1.0).abs() > 1e-4 {
+        ctx.set_transform_layer(
+            egui::LayerId::new(Order::Foreground, Id::unique("tool-pill")),
+            egui::emath::TSTransform::new(pill.center().to_vec2() * (1.0 - scale), scale),
+        );
+    }
     let mut new_menu = menu;
     // The button that opened a card this frame: the card grows out of it.
     let mut opened_from: Option<Rect> = None;
@@ -446,7 +458,7 @@ fn more_card(
     );
     ui.add_space(6.0);
     let width = ui.available_width();
-    if segmented(
+    if super::lens::segmented(
         ui,
         theme,
         "surface-switch",

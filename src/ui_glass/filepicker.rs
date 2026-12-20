@@ -12,12 +12,12 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use egui::{pos2, vec2, FontId, Rect, RichText, Sense, Stroke, Ui};
 
+use super::lens::segmented;
 use crate::storage;
 use crate::ui::field::TextField;
 use crate::ui::font as uifont;
 use crate::ui::icons::{self, Icon};
 use crate::ui::osk::{self, OskState};
-use crate::ui::segmented::segmented;
 use crate::ui::theme::{Theme, TOUCH_TARGET};
 
 /// One visible row: a sub-folder or a `.pdf` file.
