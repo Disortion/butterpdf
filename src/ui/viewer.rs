@@ -263,6 +263,15 @@ pub struct RenderOpts {
     /// around the viewport) in the background so page turns land on
     /// pixels that are already there.
     pub prefetch: bool,
+    /// Liquid Glass: frostier glass that hides more of what is behind it
+    /// (Apple's Reduce Transparency). Only the glass interface reads it.
+    pub glass_reduce_transparency: bool,
+    /// Liquid Glass: near-opaque black or white glass with a contrasting
+    /// border (Increase Contrast).
+    pub glass_increase_contrast: bool,
+    /// Liquid Glass: no touch glow and no materialize animation (Reduce
+    /// Motion).
+    pub glass_reduce_motion: bool,
 }
 
 impl Default for RenderOpts {
@@ -271,6 +280,9 @@ impl Default for RenderOpts {
             placeholders: true,
             crisp_scrolling: true,
             prefetch: true,
+            glass_reduce_transparency: false,
+            glass_increase_contrast: false,
+            glass_reduce_motion: false,
         }
     }
 }
@@ -1851,7 +1863,7 @@ impl TileImage {
     /// A native wgpu texture, registered with egui in the app's renderer
     /// and (when a live backdrop exists) in its off-screen twin, so tiles
     /// also show through liquid glass. MuPDF emits opaque tiles, so the
-    /// sRGB bytes need no premultiplication pass.
+    /// (gamma-encoded) bytes need no premultiplication pass.
     fn native(rs: &egui_wgpu::RenderState, t: &RenderedTile) -> TileImage {
         let bytes = Arc::clone(&t.rgba);
         let texture = rs.device.create_texture(&wgpu::TextureDescriptor {
@@ -1864,7 +1876,11 @@ impl TileImage {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            // egui expects its textures gamma-encoded and decodes them in
+            // its own shader (the sRGB bytes MuPDF gives are exactly that).
+            // An sRGB *view* would decode them in the sampler too, and the
+            // page would come out darker the moment glass is on.
+            format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });

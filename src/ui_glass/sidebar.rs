@@ -22,7 +22,8 @@ pub fn show(ui: &mut egui::Ui, theme: &Theme, st: &mut SidebarState) -> Option<S
 
     // The panel is one sheet of frosted glass; the shell's side panel
     // carries no background of its own.
-    butterglass::paint_glass(ui, ui.max_rect(), &super::sheet(theme));
+    let appear = super::materialize(ui.ctx(), "find-sidebar");
+    butterglass::paint_glass(ui, ui.max_rect(), &super::sheet(theme).with_appear(appear));
 
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])

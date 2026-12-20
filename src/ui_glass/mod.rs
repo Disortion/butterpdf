@@ -39,6 +39,57 @@ pub fn sheet(theme: &Theme) -> GlassStyle {
     }
 }
 
+/// How far a surface that has just opened has materialized, 0..=1. Glass
+/// does not fade in: it appears by gaining its lensing (feed this to
+/// [`GlassStyle::with_appear`]). Call it every frame the surface is up; it
+/// starts over whenever the surface was not drawn the frame before. Under
+/// Reduce Motion it is always 1.
+pub fn materialize(ctx: &egui::Context, name: &str) -> f32 {
+    let key = egui::Id::unique("glass-materialize").with(name);
+    let now = ctx.input(|i| i.time);
+    let pass = ctx.cumulative_pass_nr();
+    let (start, last) = ctx
+        .data(|d| d.get_temp::<(f64, u64)>(key))
+        .unwrap_or((now, 0));
+    let start = if pass > last + 1 { now } else { start };
+    ctx.data_mut(|d| d.insert_temp(key, (start, pass)));
+    if butterglass::accessibility(ctx).reduce_motion {
+        return 1.0;
+    }
+    let t = ((now - start) / 0.34) as f32;
+    if t < 1.0 {
+        ctx.request_repaint();
+    }
+    let t = t.clamp(0.0, 1.0);
+    1.0 - (1.0 - t).powi(3)
+}
+
+/// The scroll-edge effect: content that scrolls under floating controls
+/// dissolves into the page colour at the top edge instead of being cut off
+/// by them, which keeps the glass legible without a hard bar. `height` runs
+/// from the top of `canvas`.
+pub fn scroll_edge(ctx: &egui::Context, canvas: egui::Rect, height: f32, color: egui::Color32) {
+    let painter = ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Middle,
+        egui::Id::unique("glass-scroll-edge"),
+    ));
+    // Eased ramp: strong under the controls, long soft tail.
+    const STOPS: [(f32, f32); 4] = [(0.0, 0.80), (0.45, 0.50), (0.8, 0.14), (1.0, 0.0)];
+    let mut mesh = egui::epaint::Mesh::default();
+    for (at, alpha) in STOPS {
+        let y = canvas.top() + height * at;
+        let c = color.gamma_multiply(alpha);
+        mesh.colored_vertex(egui::pos2(canvas.left(), y), c);
+        mesh.colored_vertex(egui::pos2(canvas.right(), y), c);
+    }
+    for row in 0..(STOPS.len() as u32 - 1) {
+        let i = row * 2;
+        mesh.add_triangle(i, i + 1, i + 3);
+        mesh.add_triangle(i, i + 3, i + 2);
+    }
+    painter.add(egui::Shape::mesh(mesh));
+}
+
 /// A smoke-test line, logged once per distinct value. The Android driver
 /// taps what these lines name; a picker redrawing at 60 fps would
 /// otherwise flood logcat (twice over: once for the off-screen pass).

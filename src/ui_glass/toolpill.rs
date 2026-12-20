@@ -166,17 +166,22 @@ pub fn show(
             .constrain(false)
             .show(ctx, |ui| {
                 ui.set_opacity(opacity);
-                butterglass::Glass::new(super::chrome(theme).with_corner_radius(22.0))
-                    .inner_margin(Margin::same(CARD_PAD as i8))
-                    .show(ui, |ui| {
-                        ui.set_width(WIDTH - 2.0 * CARD_PAD);
-                        ui.spacing_mut().item_spacing.y = 4.0;
-                        match menu {
-                            Menu::Zoom => zoom_card(ui, theme, &view, on_action),
-                            Menu::More => more_card(ui, theme, &view, on_action, &mut new_menu),
-                            Menu::None => {}
-                        }
-                    });
+                let appear = super::materialize(ui.ctx(), "tool-pill-card");
+                butterglass::Glass::new(
+                    super::chrome(theme)
+                        .with_corner_radius(22.0)
+                        .with_appear(appear),
+                )
+                .inner_margin(Margin::same(CARD_PAD as i8))
+                .show(ui, |ui| {
+                    ui.set_width(WIDTH - 2.0 * CARD_PAD);
+                    ui.spacing_mut().item_spacing.y = 4.0;
+                    match menu {
+                        Menu::Zoom => zoom_card(ui, theme, &view, on_action),
+                        Menu::More => more_card(ui, theme, &view, on_action, &mut new_menu),
+                        Menu::None => {}
+                    }
+                });
             });
         rects.push(area.response.rect);
     }

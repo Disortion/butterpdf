@@ -383,7 +383,8 @@ impl FilePicker {
 
         // Header: the way back (folders only), the title, close — a
         // strip of liquid glass over the list.
-        butterglass::Glass::new(super::sheet(theme))
+        let appear = super::materialize(ui.ctx(), "file-picker");
+        butterglass::Glass::new(super::sheet(theme).with_appear(appear))
             .inner_margin(egui::Margin::symmetric(10, 8))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
