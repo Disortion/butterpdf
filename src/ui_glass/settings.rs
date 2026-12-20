@@ -56,112 +56,158 @@ pub fn show(
         *open = false;
     }
 
-    // Fit phones: never wider or taller than the screen, scroll the rest.
+    // Fit phones: never wider or taller than the screen; the sheet is as
+    // tall as what it holds, and past the screen the rows scroll under the
+    // title.
     let width = (screen.width() - 24.0).clamp(260.0, 480.0);
     let height = (screen.height() - 24.0).max(200.0);
-    egui::Window::new("settings-page")
+    let margin = 18.0;
+    let appear = super::materialize(ctx, "settings");
+    egui::Area::new(egui::Id::unique("settings-page"))
         .order(Order::Foreground)
-        .title_bar(false)
-        .collapsible(false)
-        .resizable(false)
         .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
-        .min_width(width)
-        .max_width(width)
-        .default_width(width)
-        .max_height(height)
-        .vscroll(true)
-        .frame(egui::Frame::NONE)
         .show(ctx, |ui| {
-            // The sheet itself: frosted liquid glass, one surface behind
-            // everything the window scrolls across it.
-            butterglass::paint_glass(ui, ui.max_rect(), &super::sheet(theme));
-            egui::Frame::new()
-                .inner_margin(egui::Margin::same(18))
+            // One sheet of frosted liquid glass, sized to its content.
+            butterglass::Glass::new(super::sheet(theme).with_appear(appear))
+                .inner_margin(egui::Margin::same(margin as i8))
                 .show(ui, |ui| {
-                    ui.set_width(width - 36.0);
+                    ui.set_width(width - 2.0 * margin);
                     ui.spacing_mut().item_spacing.y = 8.0;
                     header(ui, theme, open);
-                    ui.add_space(4.0);
-
-                    section_label(ui, theme, "Theme");
-                    picked = theme_cards(ui, current, theme);
-                    ui.add_space(10.0);
-
-                    section_label(ui, theme, "Page rendering");
-                    egui::Frame::new()
-                        .fill(theme.bar_bg)
-                        .stroke(Stroke::new(1.0, theme.hairline))
-                        .corner_radius(16)
+                    ui.add_space(2.0);
+                    egui::ScrollArea::vertical()
+                        .max_height((height - 2.0 * margin - 56.0).max(120.0))
+                        .auto_shrink([false, true])
+                        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                         .show(ui, |ui| {
-                            ui.spacing_mut().item_spacing.y = 0.0;
-                            toggle(
-                                ui,
-                                theme,
-                                "Blurred preview",
-                                "Show a low-detail page while the sharp one renders. Off keeps \
-                                 pages blank until they are fully sharp.",
-                                &mut render.placeholders,
-                            );
-                            divider(ui, theme);
-                            toggle(
-                                ui,
-                                theme,
-                                "Crisp scrolling",
-                                "Draw missing tiles while scrolling so text never blurs. Turn \
-                                 off on very slow devices.",
-                                &mut render.crisp_scrolling,
-                            );
-                            divider(ui, theme);
-                            toggle(
-                                ui,
-                                theme,
-                                "Page prefetch",
-                                "Render the next and previous pages in the background so page \
-                                 turns are instant.",
-                                &mut render.prefetch,
-                            );
+                            ui.spacing_mut().item_spacing.y = 8.0;
+                            picked = body(ui, ctx, theme, current, render);
                         });
-                    // The classic interface: on the desktop a second
-                    // program beside this one; on Android both interfaces
-                    // are inside this app and releases carry both.
-                    if crate::ui_mode::available(crate::ui_mode::UiMode::Classic) {
-                        ui.add_space(10.0);
-                        section_label(ui, theme, "Interface");
-                        egui::Frame::new()
-                            .fill(theme.bar_bg)
-                            .stroke(Stroke::new(1.0, theme.hairline))
-                            .corner_radius(16)
-                            .show(ui, |ui| {
-                                let mut on = false;
-                                let resp = toggle(
-                                    ui,
-                                    theme,
-                                    "Classic interface",
-                                    "The original interface: the same features, drawn \
-                                     the classic way. The app restarts.",
-                                    &mut on,
-                                );
-                                super::log_rect("glass-switch", resp.rect, "");
-                                if on {
-                                    ctx.data_mut(|d| d.insert_temp(glass_switch_id(), true));
-                                }
-                            });
-                    }
-                    ui.add_space(6.0);
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(format!(
-                                "ButterPDF {}. Tile memory adapts to the device on its own.",
-                                env!("CARGO_PKG_VERSION")
-                            ))
-                            .size(12.5)
-                            .color(theme.bar_text_muted),
-                        )
-                        .wrap(),
-                    );
                 });
         });
     picked
+}
+
+/// The rows of the sheet.
+fn body(
+    ui: &mut Ui,
+    ctx: &egui::Context,
+    theme: &Theme,
+    current: Mode,
+    render: &mut RenderOpts,
+) -> Option<Mode> {
+    section_label(ui, theme, "Theme");
+    let picked = theme_cards(ui, current, theme);
+    ui.add_space(10.0);
+
+    section_label(ui, theme, "Page rendering");
+    card(ui, theme, |ui| {
+        toggle(
+            ui,
+            theme,
+            "Blurred preview",
+            "Show a low-detail page while the sharp one renders. Off keeps \
+             pages blank until they are fully sharp.",
+            &mut render.placeholders,
+        );
+        divider(ui, theme);
+        toggle(
+            ui,
+            theme,
+            "Crisp scrolling",
+            "Draw missing tiles while scrolling so text never blurs. Turn \
+             off on very slow devices.",
+            &mut render.crisp_scrolling,
+        );
+        divider(ui, theme);
+        toggle(
+            ui,
+            theme,
+            "Page prefetch",
+            "Render the next and previous pages in the background so page \
+             turns are instant.",
+            &mut render.prefetch,
+        );
+    });
+
+    ui.add_space(10.0);
+    section_label(ui, theme, "Liquid Glass");
+    card(ui, theme, |ui| {
+        toggle(
+            ui,
+            theme,
+            "Reduce transparency",
+            "Frostier glass that hides more of what is behind it.",
+            &mut render.glass_reduce_transparency,
+        );
+        divider(ui, theme);
+        toggle(
+            ui,
+            theme,
+            "Increase contrast",
+            "Nearly solid black or white glass with a contrasting border.",
+            &mut render.glass_increase_contrast,
+        );
+        divider(ui, theme);
+        toggle(
+            ui,
+            theme,
+            "Reduce motion",
+            "No glow under your finger and no materialize animation.",
+            &mut render.glass_reduce_motion,
+        );
+    });
+
+    // The classic interface: on the desktop a second program beside this
+    // one; on Android both interfaces are inside this app and releases
+    // carry both.
+    if crate::ui_mode::available(crate::ui_mode::UiMode::Classic) {
+        ui.add_space(10.0);
+        section_label(ui, theme, "Interface");
+        card(ui, theme, |ui| {
+            let mut on = false;
+            let resp = toggle(
+                ui,
+                theme,
+                "Classic interface",
+                "The original interface: the same features, drawn the classic \
+                 way. The app restarts.",
+                &mut on,
+            );
+            super::log_rect("glass-switch", resp.rect, "");
+            if on {
+                ctx.data_mut(|d| d.insert_temp(glass_switch_id(), true));
+            }
+        });
+    }
+    ui.add_space(6.0);
+    ui.add(
+        egui::Label::new(
+            RichText::new(format!(
+                "ButterPDF {}. Tile memory adapts to the device on its own.",
+                env!("CARGO_PKG_VERSION")
+            ))
+            .size(12.5)
+            .color(theme.bar_text_muted),
+        )
+        .wrap(),
+    );
+    picked
+}
+
+/// A group of rows on the sheet: a see-through fill and a hairline, content
+/// rather than another sheet of glass (glass never stacks on glass).
+fn card(ui: &mut Ui, theme: &Theme, rows: impl FnOnce(&mut Ui)) {
+    egui::Frame::new()
+        .fill(theme.bar_bg.gamma_multiply(0.55))
+        .stroke(Stroke::new(1.0, theme.hairline))
+        .corner_radius(16)
+        .show(ui, |ui| {
+            // The frame hugs its rows, so claim the full width first.
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 0.0;
+            rows(ui);
+        });
 }
 
 /// Title row with a close button (the window itself is chrome-less).

@@ -325,6 +325,10 @@ pub struct GlassApp {
     /// Time of the previous frame; a gap means the app was suspended and
     /// the surface (possibly a font atlas) was rebuilt behind our back.
     last_frame: f64,
+    /// Where the tool pill was last frame, and whether it is showing the
+    /// opposite scheme to the theme because of what is behind it.
+    pill_rect: Option<egui::Rect>,
+    pill_flip: bool,
 }
 
 /// What the empty screen asked for.
@@ -334,6 +338,45 @@ enum EmptyAction {
 }
 
 impl GlassApp {
+    /// Whether the tool pill should wear the opposite scheme to the theme.
+    /// Small glass adapts to what is behind it: over light content it is
+    /// light with dark labels, over dark content dark with light labels, and
+    /// large glass keeps the theme's scheme. Behind the pill is the page
+    /// (paper) where the page reaches and the canvas elsewhere; a margin
+    /// between flipping and flipping back keeps it from flickering at the
+    /// threshold.
+    fn pill_flipped(&mut self, canvas: egui::Rect) -> bool {
+        let Some(r) = self.pill_rect else {
+            return self.pill_flip;
+        };
+        let luma = |c: egui::Color32| {
+            (0.2126 * f32::from(c.r()) + 0.7152 * f32::from(c.g()) + 0.0722 * f32::from(c.b()))
+                / 255.0
+        };
+        let covered = match self.viewer() {
+            Some(v) if v.doc.is_some() && !self.board_mode => {
+                const SAMPLES: usize = 7;
+                let hit = (0..SAMPLES)
+                    .filter(|i| {
+                        let x = r.left() + r.width() * (*i as f32 + 0.5) / SAMPLES as f32;
+                        v.page_at(egui::pos2(x, r.center().y), canvas).is_some()
+                    })
+                    .count();
+                hit as f32 / SAMPLES as f32
+            }
+            _ => 0.0,
+        };
+        let behind =
+            luma(self.theme.canvas_bg) * (1.0 - covered) + luma(self.theme.paper) * covered;
+        self.pill_flip = if self.theme.mode.is_dark() {
+            // Dark scheme; light content behind flips it light.
+            behind > if self.pill_flip { 0.55 } else { 0.70 }
+        } else {
+            behind < if self.pill_flip { 0.50 } else { 0.35 }
+        };
+        self.pill_flip
+    }
+
     fn new_glass(
         rs: egui_wgpu::RenderState,
         live: butterglass::LiveBackdrop,
@@ -370,6 +413,8 @@ impl GlassApp {
             live,
             rs,
             last_frame: 0.0,
+            pill_rect: None,
+            pill_flip: false,
         };
         Ok(app)
     }
@@ -1132,12 +1177,25 @@ impl GlassApp {
                     || self.picker.is_open()
                     || self.settings_open
                     || self.search_open;
+                // Content that scrolls under the pill dissolves into the
+                // page colour instead of being cut off at the glass.
+                if on_page && !chrome_hidden {
+                    crate::ui_glass::scroll_edge(&ctx, canvas_rect, 104.0, self.theme.canvas_bg);
+                }
+                // Small glass adapts to what is behind it.
+                let flip = self.pill_flipped(canvas_rect);
+                let flipped_theme = Theme::new(if self.theme.mode.is_dark() {
+                    Mode::Light
+                } else {
+                    Mode::Dark
+                });
+                let pill_theme = if flip { &flipped_theme } else { &self.theme };
                 // Handled right below, in the frame the pill is drawn.
                 let mut pill_actions: Vec<ToolbarAction> = Vec::new();
                 let mut on_action = |a: ToolbarAction| pill_actions.push(a);
                 let rects = crate::ui_glass::toolpill::show(
                     &ctx,
-                    &self.theme,
+                    pill_theme,
                     !chrome_hidden,
                     crate::ui::toolpill::PillView {
                         title: &title,
@@ -1170,6 +1228,7 @@ impl GlassApp {
                     },
                     &mut on_action,
                 );
+                self.pill_rect = rects.first().copied();
                 floating.extend(rects);
                 for a in pill_actions.drain(..) {
                     self.apply_action(a);
@@ -1861,6 +1920,15 @@ fn share_current(app: &mut GlassApp) {
 
 impl eframe::App for GlassApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let render = self.settings.render;
+        butterglass::set_accessibility(
+            ui.ctx(),
+            butterglass::Accessibility {
+                reduce_transparency: render.glass_reduce_transparency,
+                increase_contrast: render.glass_increase_contrast,
+                reduce_motion: render.glass_reduce_motion,
+            },
+        );
         self.tick(ui);
         // Repaint continuously only while something is actually moving
         // (zoom easing, page-turn easing, inertia, a stroke, rendering or

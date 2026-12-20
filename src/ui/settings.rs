@@ -398,6 +398,7 @@ mod tests {
             placeholders: false,
             crisp_scrolling: false,
             prefetch: true,
+            ..Default::default()
         };
         let json = serde_json::to_string(&opts).unwrap();
         let back: RenderOpts = serde_json::from_str(&json).unwrap();

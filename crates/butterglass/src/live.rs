@@ -228,6 +228,7 @@ impl CallbackTrait for LiveCallback {
             }
         }
         let mut textures = self.textures.take();
+        let had_new_textures = !textures.set.is_empty();
         // Hash order is fine: each id's deltas stay in order and ids are independent.
         for (id, deltas) in &textures.set {
             for delta in deltas {
@@ -240,6 +241,28 @@ impl CallbackTrait for LiveCallback {
         }
         let scaled_screen = frame.quality.screen(screen);
         let [w, h] = scaled_screen.size_in_pixels;
+
+        // Nothing under the glass changed since the last frame (the page is
+        // still, only the glass is moving): the picture, and its mip chain,
+        // are already there. Skip the render and the mipmaps and just hand
+        // the same picture over again.
+        let signature = frame_signature(&frame, [w, h]);
+        let unchanged = !had_new_textures
+            && res.last_signature == Some(signature)
+            && res.target.as_ref().is_some_and(|t| t.size == [w, h]);
+        if unchanged {
+            free_textures(&mut res.renderer, &mut textures);
+            if let Some(target) = res.target.as_ref() {
+                let (sample_view, mips) = (target.sample_view.clone(), target.mip_levels());
+                let pass_nr = res.pass_counter;
+                res.pass_counter += 1;
+                if let Some(glass) = resources.get_mut::<GlassResources>() {
+                    glass.set_live_backdrop(sample_view, mips, pass_nr, frame.quality.scale());
+                }
+            }
+            return Vec::new();
+        }
+        res.last_signature = Some(signature);
         res.ensure_target(device, w, h);
         let target = res.target.as_ref().expect("target created above");
         let mipgen = res.mipgen.clone();
@@ -303,6 +326,54 @@ impl CallbackTrait for LiveCallback {
     }
 }
 
+/// A fingerprint of everything that decides the off-screen picture: the size,
+/// the clear colour and every primitive (clip, texture, geometry, colours).
+/// A paint callback inside the twin could draw anything, so such a frame is
+/// never equal to another.
+fn frame_signature(frame: &FrameData, size: [u32; 2]) -> u64 {
+    use egui::epaint::Primitive;
+    use std::hash::{Hash, Hasher};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static ALWAYS_NEW: AtomicU64 = AtomicU64::new(1);
+
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    size.hash(&mut h);
+    frame.clear.to_array().hash(&mut h);
+    frame.quality.scale().to_bits().hash(&mut h);
+    for p in &frame.primitives {
+        for v in [
+            p.clip_rect.min.x,
+            p.clip_rect.min.y,
+            p.clip_rect.max.x,
+            p.clip_rect.max.y,
+        ] {
+            v.to_bits().hash(&mut h);
+        }
+        match &p.primitive {
+            Primitive::Mesh(mesh) => {
+                mesh.texture_id.hash(&mut h);
+                mesh.indices.hash(&mut h);
+                for v in &mesh.vertices {
+                    v.pos.x.to_bits().hash(&mut h);
+                    v.pos.y.to_bits().hash(&mut h);
+                    v.uv.x.to_bits().hash(&mut h);
+                    v.uv.y.to_bits().hash(&mut h);
+                    v.color.to_array().hash(&mut h);
+                }
+            }
+            Primitive::Clear(rect) => {
+                for v in [rect.min.x, rect.min.y, rect.max.x, rect.max.y] {
+                    v.to_bits().hash(&mut h);
+                }
+            }
+            Primitive::Callback(_) => {
+                return ALWAYS_NEW.fetch_add(1, Ordering::Relaxed) ^ 0x9e37_79b9_7f4a_7c15;
+            }
+        }
+    }
+    h.finish()
+}
+
 /// Frees after painting, as egui requires, and marks the delta as handled.
 fn free_textures(renderer: &mut egui_wgpu::Renderer, textures: &mut egui::TexturesDelta) {
     for id in &textures.free {
@@ -319,6 +390,8 @@ pub(crate) struct LiveResources {
     target: Option<Pyramid>,
     /// Counts live frames; glass resources use it to know the live view is current.
     pass_counter: u64,
+    /// Fingerprint of the picture currently in `target`.
+    last_signature: Option<u64>,
 }
 
 impl LiveResources {
@@ -331,6 +404,7 @@ impl LiveResources {
             mipgen,
             target: None,
             pass_counter: 0,
+            last_signature: None,
         }
     }
 
