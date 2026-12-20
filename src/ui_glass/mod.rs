@@ -39,13 +39,12 @@ pub fn sheet(theme: &Theme) -> GlassStyle {
     }
 }
 
-/// How far a surface that has just opened has materialized, 0..=1. Glass
-/// does not fade in: it appears by gaining its lensing (feed this to
-/// [`GlassStyle::with_appear`]). Call it every frame the surface is up; it
-/// starts over whenever the surface was not drawn the frame before. Under
-/// Reduce Motion it is always 1.
-pub fn materialize(ctx: &egui::Context, name: &str) -> f32 {
-    let key = egui::Id::unique("glass-materialize").with(name);
+/// Linear progress 0..=1 of an appearance that began when the surface was
+/// first drawn after not being drawn: `duration` seconds long. Call it every
+/// frame the surface is up; it starts over whenever the surface was not
+/// drawn the frame before. Always 1 under Reduce Motion.
+pub fn opening(ctx: &egui::Context, name: &str, duration: f32) -> f32 {
+    let key = egui::Id::unique("glass-opening").with(name);
     let now = ctx.input(|i| i.time);
     let pass = ctx.cumulative_pass_nr();
     let (start, last) = ctx
@@ -56,12 +55,31 @@ pub fn materialize(ctx: &egui::Context, name: &str) -> f32 {
     if butterglass::accessibility(ctx).reduce_motion {
         return 1.0;
     }
-    let t = ((now - start) / 0.34) as f32;
+    let t = ((now - start) / f64::from(duration.max(0.01))) as f32;
     if t < 1.0 {
         ctx.request_repaint();
     }
-    let t = t.clamp(0.0, 1.0);
-    1.0 - (1.0 - t).powi(3)
+    t.clamp(0.0, 1.0)
+}
+
+/// Ease-out cubic.
+pub fn ease_out(t: f32) -> f32 {
+    1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(3)
+}
+
+/// Ease-out with a small overshoot, the springy landing of a morph.
+pub fn ease_out_back(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0) - 1.0;
+    const C1: f32 = 1.2;
+    const C3: f32 = C1 + 1.0;
+    1.0 + C3 * t * t * t + C1 * t * t
+}
+
+/// How far a surface that has just opened has materialized, 0..=1. Glass
+/// does not fade in: it appears by gaining its lensing (feed this to
+/// [`GlassStyle::with_appear`]). See [`opening`] for when it restarts.
+pub fn materialize(ctx: &egui::Context, name: &str) -> f32 {
+    ease_out(opening(ctx, name, 0.34))
 }
 
 /// The scroll-edge effect: content that scrolls under floating controls

@@ -175,6 +175,8 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     col = mix(vec3<f32>(luma(col)), col, u.fx1.w) * u.fx1.z;
     col = col * (1.0 - u.extra.x * 0.35);
     col = mix(col, u.tint.rgb, u.tint.a);
+    // The lens gathers light: the thick edge reads a touch brighter.
+    col = col * (1.0 + 0.12 * lens);
 
     // Highlights: a thin bright crescent towards the light and a softer one
     // opposite (light bouncing inside the slab). They gather where the edge

@@ -402,7 +402,14 @@ impl GlassCallback {
                 [0.0; 4]
             }
         };
-        let light = egui::vec2(-0.45, -1.0).normalized();
+        // The rim light leans towards a finger on the glass: lit from where
+        // it is touched.
+        let mut light = egui::vec2(-0.45, -1.0).normalized();
+        let toward = self.illum.pos - self.rect.center();
+        if self.illum.amount > 0.0 && toward.length() > 1.0 {
+            let k = 0.55 * self.illum.amount.min(1.0);
+            light = (light * (1.0 - k) + toward.normalized() * k).normalized();
+        }
         Uniforms {
             rect: px(self.rect),
             bd: px(self.backdrop_rect),
