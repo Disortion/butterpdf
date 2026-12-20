@@ -85,12 +85,28 @@ fn illumination(ctx: &Context, rect: Rect, off: bool) -> Illum {
     }
 }
 
+/// Touched glass flexes: it swells a little and leans towards the finger,
+/// and settles back as the glow does. Only the surface that holds the
+/// touch moves; the glass near it only glows.
+fn flexed(rect: Rect, illum: &Illum) -> Rect {
+    if illum.amount <= 0.001 || !rect.contains(illum.pos) {
+        return rect;
+    }
+    let a = illum.amount;
+    let half = rect.size() * 0.5;
+    let lean = ((illum.pos - rect.center()) / half.max(egui::vec2(1.0, 1.0)))
+        .clamp(egui::vec2(-1.0, -1.0), egui::vec2(1.0, 1.0));
+    rect.expand2(egui::vec2(3.5, 2.5) * a)
+        .translate(lean * (2.0 * a))
+}
+
 fn glass_shape(ui: &Ui, rect: Rect, style: &GlassStyle) -> Shape {
     let ctx = ui.ctx();
     let acc = accessibility(ctx);
     // Thickness grows with size, then the accessibility settings modify it.
     let style = style.for_size(rect.size()).with_accessibility(acc);
     let illum = illumination(ctx, rect, acc.reduce_motion);
+    let rect = flexed(rect, &illum);
     let (backdrop_rect, fill) = match crate::live::live_state(ctx) {
         Some(live) => (live.screen_rect, Color32::TRANSPARENT),
         None => backdrop_state(ctx)
@@ -171,6 +187,7 @@ pub struct Glass {
     style: GlassStyle,
     inner_margin: Margin,
     preserve_theme: bool,
+    morph: Option<(Rect, f32)>,
 }
 
 impl Default for Glass {
@@ -187,6 +204,7 @@ impl Glass {
             style,
             inner_margin: Margin::same(16),
             preserve_theme: false,
+            morph: None,
         }
     }
 
@@ -204,6 +222,16 @@ impl Glass {
         self
     }
 
+    /// Morphs the glass: its shape is `t` of the way from `from` (the control
+    /// it grows out of, or shrinks back into) to its laid-out rect, corner
+    /// radius included. `t` may overshoot 1 a little for a springy landing.
+    /// The contents are laid out at their final place regardless; fade them
+    /// in yourself.
+    pub fn morph_from(mut self, from: Rect, t: f32) -> Self {
+        self.morph = Some((from, t));
+        self
+    }
+
     /// Lays out contents and paints glass behind them, applying flat control visuals
     /// unless [`Self::preserve_theme`] is enabled.
     /// Returns the closure's result and the container's hover response.
@@ -216,8 +244,29 @@ impl Glass {
         }
         let inner = add_contents(&mut content);
         let rect = expand_margin(content.min_rect(), self.inner_margin, 1.0);
+        let (paint_rect, style) = match self.morph {
+            Some((from, t)) if (t - 1.0).abs() > 1e-3 => {
+                let lerp = |a: f32, b: f32| a + (b - a) * t;
+                let shape = Rect::from_min_max(
+                    egui::pos2(lerp(from.min.x, rect.min.x), lerp(from.min.y, rect.min.y)),
+                    egui::pos2(lerp(from.max.x, rect.max.x), lerp(from.max.y, rect.max.y)),
+                );
+                let from_radius = 0.5 * from.width().min(from.height());
+                let to_radius = if self.style.corner_radius.is_finite() {
+                    self.style.corner_radius
+                } else {
+                    0.5 * rect.width().min(rect.height())
+                };
+                (
+                    shape,
+                    self.style
+                        .with_corner_radius(lerp(from_radius, to_radius).max(0.0)),
+                )
+            }
+            _ => (rect, self.style),
+        };
         ui.painter()
-            .set(background, glass_shape(ui, rect, &self.style));
+            .set(background, glass_shape(ui, paint_rect, &style));
         let response = ui.allocate_rect(rect, Sense::hover());
         InnerResponse::new(inner, response)
     }

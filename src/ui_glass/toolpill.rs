@@ -50,6 +50,20 @@ fn menu_id() -> Id {
     Id::unique("tool-pill-menu")
 }
 
+/// Where the open (or closing) card grows from: the button that opened it.
+fn source_id() -> Id {
+    Id::unique("tool-pill-card-source")
+}
+
+/// The card being put away: which one, and since when.
+fn closing_id() -> Id {
+    Id::unique("tool-pill-card-closing")
+}
+
+/// How long the card takes to grow out of its button or shrink back.
+const MORPH_OUT: f32 = 0.44;
+const MORPH_IN: f32 = 0.26;
+
 fn swallow_id() -> Id {
     Id::unique("tool-pill-swallow")
 }
@@ -98,6 +112,8 @@ pub fn show(
     let pill = Rect::from_min_size(pos2(x0, TOP + slide), vec2(WIDTH, HEIGHT));
     let opacity = presence.clamp(0.0, 1.0);
     let mut new_menu = menu;
+    // The button that opened a card this frame: the card grows out of it.
+    let mut opened_from: Option<Rect> = None;
 
     egui::Area::new(Id::unique("tool-pill"))
         .order(Order::Foreground)
@@ -130,10 +146,12 @@ pub fn show(
             if bar_button(ui, theme, Icon::Redo, st.can_redo, false).clicked() {
                 on_action(ToolbarAction::Redo);
             }
-            if zoom_readout(ui, theme, view.zoom, st.can_zoom, menu == Menu::Zoom).clicked() {
+            let zoom = zoom_readout(ui, theme, view.zoom, st.can_zoom, menu == Menu::Zoom);
+            if zoom.clicked() {
                 new_menu = if menu == Menu::Zoom {
                     Menu::None
                 } else {
+                    opened_from = Some(zoom.rect);
                     Menu::Zoom
                 };
             }
@@ -152,38 +170,64 @@ pub fn show(
                 new_menu = if menu == Menu::More {
                     Menu::None
                 } else {
+                    opened_from = Some(more.rect);
                     Menu::More
                 };
             }
         });
 
     let mut rects = vec![pill];
-    if menu != Menu::None {
+    let now = ctx.input(|i| i.time);
+    // A card that is on its way out keeps drawing, shrinking back into its
+    // button, until the morph is over.
+    let closing = ctx
+        .data(|d| d.get_temp::<(Menu, f64)>(closing_id()))
+        .filter(|(_, since)| menu == Menu::None && now - since < f64::from(MORPH_IN));
+    let showing = if menu != Menu::None {
+        Some((menu, false))
+    } else {
+        closing.map(|(m, _)| (m, true))
+    };
+    if let Some((card_menu, leaving)) = showing {
         let card_pos = pos2(pill.left(), pill.bottom() + 8.0);
+        let from = ctx
+            .data(|d| d.get_temp::<Rect>(source_id()))
+            .unwrap_or(pill);
+        // 0 = still the button, 1 = the card.
+        let t = if leaving {
+            let left = ((now - closing.map_or(now, |(_, s)| s)) / f64::from(MORPH_IN)) as f32;
+            ctx.request_repaint();
+            1.0 - super::ease_out(left)
+        } else {
+            super::ease_out_back(super::opening(ctx, "tool-pill-card", MORPH_OUT))
+        };
         let area = egui::Area::new(Id::unique("tool-pill-card"))
             .order(Order::Foreground)
             .fixed_pos(card_pos)
             .constrain(false)
             .show(ctx, |ui| {
                 ui.set_opacity(opacity);
-                let appear = super::materialize(ui.ctx(), "tool-pill-card");
-                butterglass::Glass::new(
-                    super::chrome(theme)
-                        .with_corner_radius(22.0)
-                        .with_appear(appear),
-                )
-                .inner_margin(Margin::same(CARD_PAD as i8))
-                .show(ui, |ui| {
-                    ui.set_width(WIDTH - 2.0 * CARD_PAD);
-                    ui.spacing_mut().item_spacing.y = 4.0;
-                    match menu {
-                        Menu::Zoom => zoom_card(ui, theme, &view, on_action),
-                        Menu::More => more_card(ui, theme, &view, on_action, &mut new_menu),
-                        Menu::None => {}
-                    }
-                });
+                butterglass::Glass::new(super::chrome(theme).with_corner_radius(22.0))
+                    .morph_from(from, t)
+                    .inner_margin(Margin::same(CARD_PAD as i8))
+                    .show(ui, |ui| {
+                        // The contents arrive after the glass has mostly
+                        // grown, and leave before it shrinks.
+                        let fade = ((t - 0.4) / 0.5).clamp(0.0, 1.0);
+                        ui.multiply_opacity(fade * fade * (3.0 - 2.0 * fade));
+                        ui.set_width(WIDTH - 2.0 * CARD_PAD);
+                        ui.spacing_mut().item_spacing.y = 4.0;
+                        // A card on its way out is not for pressing.
+                        ui.add_enabled_ui(!leaving, |ui| match card_menu {
+                            Menu::Zoom => zoom_card(ui, theme, &view, on_action),
+                            Menu::More => more_card(ui, theme, &view, on_action, &mut new_menu),
+                            Menu::None => {}
+                        });
+                    });
             });
-        rects.push(area.response.rect);
+        if !leaving {
+            rects.push(area.response.rect);
+        }
     }
 
     // A press anywhere else puts the card away.
@@ -202,7 +246,15 @@ pub fn show(
         }
     }
     if new_menu != menu {
-        ctx.data_mut(|d| d.insert_temp(menu_id(), new_menu));
+        ctx.data_mut(|d| {
+            d.insert_temp(menu_id(), new_menu);
+            if new_menu == Menu::None {
+                // Put away: remember which card, so it can shrink back.
+                d.insert_temp(closing_id(), (menu, now));
+            } else if let Some(r) = opened_from {
+                d.insert_temp(source_id(), r);
+            }
+        });
         ctx.request_repaint();
     }
     rects

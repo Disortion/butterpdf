@@ -388,10 +388,17 @@ fn toggle(ui: &mut Ui, theme: &Theme, label: &str, hint: &str, on: &mut bool) ->
             switch,
         );
         let knob_r = switch.y / 2.0 - 3.0;
+        let pressed = resp.is_pointer_button_down_on();
+        // While held, the knob lifts out of the track and stretches: it
+        // turns into a little piece of glass you can see the track through.
+        let lift = ui
+            .ctx()
+            .animate_bool_with_time(resp.id.with("lift"), pressed, 0.14);
+        let knob_w = 2.0 * knob_r * (1.0 + 0.45 * lift);
         let knob_x = if *on {
-            track.right() - 3.0 - knob_r
+            track.right() - 3.0 - knob_w / 2.0
         } else {
-            track.left() + 3.0 + knob_r
+            track.left() + 3.0 + knob_w / 2.0
         };
         p.rect_filled(
             track,
@@ -406,15 +413,31 @@ fn toggle(ui: &mut Ui, theme: &Theme, label: &str, hint: &str, on: &mut bool) ->
                 StrokeKind::Inside,
             );
         }
-        p.circle_filled(
-            pos2(knob_x, track.center().y),
-            knob_r,
-            if *on {
-                theme.on_accent
-            } else {
-                theme.bar_text_muted
-            },
-        );
+        let knob =
+            Rect::from_center_size(pos2(knob_x, track.center().y), vec2(knob_w, 2.0 * knob_r));
+        let solid = if *on {
+            theme.on_accent
+        } else {
+            theme.bar_text_muted
+        };
+        if lift > 0.01 {
+            // Shadow, a see-through body, and a bright rim.
+            p.rect_filled(
+                knob.translate(vec2(0.0, 1.5)).expand(1.0),
+                knob_r,
+                Color32::from_black_alpha((38.0 * lift) as u8),
+            );
+            p.rect_filled(knob, knob_r, solid.gamma_multiply(1.0 - 0.72 * lift));
+            p.rect_filled(knob, knob_r, Color32::from_white_alpha((46.0 * lift) as u8));
+            p.rect_stroke(
+                knob,
+                knob_r,
+                Stroke::new(1.3, Color32::from_white_alpha((200.0 * lift) as u8)),
+                StrokeKind::Inside,
+            );
+        } else {
+            p.circle_filled(knob.center(), knob_r, solid);
+        }
     }
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     if resp.clicked() {
