@@ -50,7 +50,9 @@ pub fn pen_button(
             "Pen: choose a tool, colour and size",
         )
     };
-    icons::pill_button(ui, Icon::Pen, color, fill, LEDGE_BUTTON, true)
+    // The pen wears the ink as tinted glass.
+    let lit = (fill.a() != 0).then(|| super::lens::tinted(fill));
+    super::lens::icon_button(ui, theme, Icon::Pen, color, LEDGE_BUTTON, true, lit)
         .on_hover_text(tip)
         .clicked()
 }
@@ -213,7 +215,15 @@ fn natural_id(vertical: bool) -> Id {
 /// always visible even when the chips are scrolled sideways.
 pub fn done_button(ui: &mut Ui, theme: &Theme) -> bool {
     let size = TOUCH_TARGET * 0.9;
-    let r = icons::pill_button(ui, Icon::Done, theme.on_accent, theme.accent, size, true);
+    let r = super::lens::button(
+        ui,
+        theme,
+        Icon::Done,
+        theme.on_accent,
+        theme.accent,
+        size,
+        true,
+    );
     r.on_hover_text("Done — close the palette and draw")
         .clicked()
 }
@@ -221,23 +231,14 @@ pub fn done_button(ui: &mut Ui, theme: &Theme) -> bool {
 fn icon_chip(ui: &mut Ui, theme: &Theme, icon: Icon, tooltip: &str, selected: bool) -> bool {
     let (rect, resp) =
         ui.allocate_exact_size(vec2(TOUCH_TARGET * 0.8, TOUCH_TARGET * 0.8), Sense::click());
-    let p = ui.painter();
-    let bg = if selected {
-        theme.accent.gamma_multiply(0.25)
-    } else if resp.hovered() || resp.is_pointer_button_down_on() {
-        theme.hairline
-    } else {
-        Color32::TRANSPARENT
-    };
-    p.rect_filled(rect, 8.0, bg);
-    if selected {
-        p.rect_stroke(
-            rect,
-            8.0,
-            Stroke::new(2.0, theme.accent),
-            egui::StrokeKind::Inside,
-        );
-    }
+    super::lens::highlight(
+        ui,
+        &resp,
+        rect,
+        12.0,
+        theme,
+        selected.then(|| super::lens::selected(theme)),
+    );
     icons::paint(
         ui,
         icon,
@@ -264,10 +265,15 @@ fn size_chip(ui: &mut Ui, theme: &Theme, style: &InkStyle, i: usize) -> bool {
     let (rect, resp) =
         ui.allocate_exact_size(vec2(TOUCH_TARGET * 0.8, TOUCH_TARGET * 0.8), Sense::click());
     let selected = style.size.min(2) == i;
+    super::lens::highlight(
+        ui,
+        &resp,
+        rect,
+        12.0,
+        theme,
+        selected.then(|| super::lens::selected(theme)),
+    );
     let p = ui.painter();
-    if selected {
-        p.rect_filled(rect, 8.0, theme.hairline);
-    }
     let radius = [3.0, 5.0, 7.5][i];
     let dot = if style.tool == Tool::Eraser {
         theme.bar_text

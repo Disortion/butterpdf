@@ -395,8 +395,9 @@ impl FilePicker {
                         self.cwd.parent().map(Path::to_path_buf)
                     };
                     if parent.is_some()
-                        && icons::button(
+                        && super::lens::button(
                             ui,
+                            theme,
                             Icon::Up,
                             theme.bar_text,
                             egui::Color32::TRANSPARENT,
@@ -434,8 +435,9 @@ impl FilePicker {
                             );
                         },
                     );
-                    if icons::button(
+                    if super::lens::button(
                         ui,
+                        theme,
                         Icon::Close,
                         theme.bar_text,
                         egui::Color32::TRANSPARENT,
@@ -479,7 +481,7 @@ impl FilePicker {
             } else {
                 (theme.bar_text, theme.dial_bg)
             };
-            if icons::pill_button(ui, Icon::Keyboard, kb_color, kb_fill, 48.0, true)
+            if super::lens::button(ui, theme, Icon::Keyboard, kb_color, kb_fill, 48.0, true)
                 .on_hover_text("Keyboard: Arabic / Latin / digits")
                 .clicked()
             {
@@ -766,15 +768,21 @@ fn chip(ui: &mut Ui, theme: &Theme, label: &str, selected: bool) -> egui::Respon
     let size = vec2(galley.size().x + 30.0, 38.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     if ui.is_rect_visible(rect) {
-        let fill = if selected {
-            theme.accent.gamma_multiply(0.14)
-        } else if resp.is_pointer_button_down_on() || resp.hovered() {
-            theme.hairline
-        } else {
-            theme.dial_bg
-        };
+        // Filter chips are little controls of their own: glass at rest,
+        // tinted when chosen.
+        super::lens::highlight(
+            ui,
+            &resp,
+            rect,
+            19.0,
+            theme,
+            Some(if selected {
+                super::lens::selected(theme)
+            } else {
+                super::lens::resting(theme)
+            }),
+        );
         let p = ui.painter();
-        p.rect_filled(rect, 19.0, fill);
         if selected {
             p.rect_stroke(
                 rect,
@@ -844,14 +852,7 @@ fn file_row(ui: &mut Ui, theme: &Theme, e: &Entry, show_parent: bool, width: f32
         &format!(" {}", e.name),
     );
     let p = ui.painter_at(rect);
-    let down = resp.is_pointer_button_down_on();
-    if down || resp.hovered() {
-        p.rect_filled(
-            rect.shrink2(vec2(6.0, 3.0)),
-            14.0,
-            theme.accent.gamma_multiply(if down { 0.14 } else { 0.07 }),
-        );
-    }
+    super::lens::highlight(ui, &resp, rect.shrink2(vec2(6.0, 3.0)), 14.0, theme, None);
 
     // The tile: a document wears the accent, a folder stays neutral.
     let tile = Rect::from_center_size(

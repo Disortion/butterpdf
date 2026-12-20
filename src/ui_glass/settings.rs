@@ -219,8 +219,9 @@ fn header(ui: &mut Ui, theme: &Theme, open: &mut bool) {
                 .color(theme.bar_text),
         );
         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-            if icons::button(
+            if super::lens::button(
                 ui,
+                theme,
                 Icon::Close,
                 theme.bar_text,
                 Color32::TRANSPARENT,

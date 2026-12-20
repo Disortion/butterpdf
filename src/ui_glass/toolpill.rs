@@ -263,12 +263,15 @@ pub fn show(
 /// A round icon button on the pill; `lit` washes it in the accent. Returns
 /// `true` when tapped (never while disabled).
 fn bar_button(ui: &mut Ui, theme: &Theme, icon: Icon, enabled: bool, lit: bool) -> egui::Response {
-    let fill = if lit {
-        theme.accent.gamma_multiply(0.30)
-    } else {
-        Color32::TRANSPARENT
-    };
-    icons::button(ui, icon, theme.bar_text, fill, BTN, enabled)
+    super::lens::icon_button(
+        ui,
+        theme,
+        icon,
+        theme.bar_text,
+        BTN,
+        enabled,
+        lit.then(|| super::lens::selected(theme)),
+    )
 }
 
 /// The zoom percentage, tappable: opens the zoom card.
@@ -287,12 +290,17 @@ fn zoom_readout(
             Sense::hover()
         },
     );
-    let p = ui.painter();
-    if open {
-        p.rect_filled(rect, BTN / 2.0, theme.accent.gamma_multiply(0.30));
-    } else if enabled && (resp.hovered() || resp.is_pointer_button_down_on()) {
-        p.rect_filled(rect, BTN / 2.0, theme.hairline);
+    if enabled {
+        super::lens::highlight(
+            ui,
+            &resp,
+            rect,
+            BTN / 2.0,
+            theme,
+            open.then(|| super::lens::selected(theme)),
+        );
     }
+    let p = ui.painter();
     let color = if enabled {
         theme.bar_text
     } else {
@@ -310,12 +318,15 @@ fn zoom_readout(
 /// Three dots: the menu with everything else.
 fn more_button(ui: &mut Ui, theme: &Theme, open: bool) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(BTN, BTN), Sense::click());
+    super::lens::highlight(
+        ui,
+        &resp,
+        rect,
+        BTN / 2.0,
+        theme,
+        open.then(|| super::lens::selected(theme)),
+    );
     let p = ui.painter();
-    if open {
-        p.circle_filled(rect.center(), BTN / 2.0, theme.accent.gamma_multiply(0.30));
-    } else if resp.hovered() || resp.is_pointer_button_down_on() {
-        p.circle_filled(rect.center(), BTN / 2.0, theme.hairline);
-    }
     for dx in [-7.0, 0.0, 7.0] {
         p.circle_filled(rect.center() + vec2(dx, 0.0), 2.2, theme.bar_text);
     }
@@ -333,10 +344,10 @@ fn menu_row(ui: &mut Ui, theme: &Theme, icon: Icon, label: &str, enabled: bool) 
             Sense::hover()
         },
     );
-    let p = ui.painter();
-    if enabled && (resp.hovered() || resp.is_pointer_button_down_on()) {
-        p.rect_filled(rect, 14.0, theme.hairline);
+    if enabled {
+        super::lens::highlight(ui, &resp, rect, 14.0, theme, None);
     }
+    let p = ui.painter();
     let color = if enabled {
         theme.bar_text
     } else {
@@ -370,8 +381,9 @@ fn zoom_card(
     let inner_w = ui.available_width();
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        if icons::button(
+        if super::lens::button(
             ui,
+            theme,
             Icon::ZoomOut,
             theme.bar_text,
             Color32::TRANSPARENT,
@@ -393,8 +405,9 @@ fn zoom_card(
                 );
             },
         );
-        if icons::button(
+        if super::lens::button(
             ui,
+            theme,
             Icon::ZoomIn,
             theme.bar_text,
             Color32::TRANSPARENT,

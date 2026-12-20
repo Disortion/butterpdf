@@ -115,12 +115,8 @@ fn tab_chip(
         let p = ui.painter();
         // The thumb under the active tab is painted by `show`; a tab the
         // pointer is over (not the active one) gets a faint pill.
-        if !is_active && (resp.hovered() || close.hovered()) {
-            p.rect_filled(
-                rect.shrink(3.0),
-                h / 2.0,
-                theme.bar_text.gamma_multiply(0.06),
-            );
+        if !is_active {
+            super::lens::highlight(ui, &resp, rect.shrink(3.0), h / 2.0 - 3.0, theme, None);
         }
 
         // File icon (muted while the tab is still loading).
@@ -191,11 +187,8 @@ fn tab_chip(
 fn new_tab_button(ui: &mut egui::Ui, theme: &Theme) -> bool {
     let (rect, resp) = ui.allocate_exact_size(vec2(40.0, TAB_BAR_HEIGHT - 10.0), Sense::click());
     if ui.is_rect_visible(rect) {
-        let p = ui.painter();
         let hot = resp.hovered() || resp.is_pointer_button_down_on();
-        if hot {
-            p.rect_filled(rect, 8.0, theme.bar_text.gamma_multiply(0.08));
-        }
+        super::lens::highlight(ui, &resp, rect, 14.0, theme, None);
         icons::paint(
             ui,
             Icon::Plus,

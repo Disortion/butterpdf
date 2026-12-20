@@ -8,6 +8,7 @@
 
 pub mod filepicker;
 pub mod inkbar;
+pub mod lens;
 pub mod osk;
 pub mod settings;
 pub mod sidebar;

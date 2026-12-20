@@ -178,6 +178,25 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     // The lens gathers light: the thick edge reads a touch brighter.
     col = col * (1.0 + 0.12 * lens);
 
+    // Reflection: glass mirrors its surroundings at the rim. The backdrop
+    // just outside the edge is folded back across it and laid over the
+    // thick part of the lens, brighter and a little blurrier than the
+    // refraction, strongest where the edge curves.
+    let depth = max(-d, 0.0);
+    let band = 1.0 - smoothstep(0.0, edge_w * 0.55, depth);
+    let curv = 4.0 * nrm.x * nrm.x * nrm.y * nrm.y;
+    if (band > 0.0 && u.fx2.x > 0.0) {
+        let mirror = tap(p + nrm * (2.0 * depth + 2.0), min(lod + 1.0, u.fx4.z));
+        col = mix(col, mirror * 1.08 + vec3<f32>(0.05), band * u.fx2.x * 0.32 * (0.45 + 0.55 * curv));
+    }
+
+    // Volume: a soft glow from the edges inwards, the top of the slab a
+    // touch lighter than the bottom.
+    let uy = clamp((p.y - u.rect.y) / max(u.rect.w - u.rect.y, 1.0), 0.0, 1.0);
+    let inner = pow(1.0 - clamp(depth / (edge_w * 1.4), 0.0, 1.0), 2.0);
+    col += vec3<f32>(1.0) * inner * 0.07 * u.fx2.x;
+    col *= 1.0 + 0.04 * (0.5 - uy) * u.fx2.x;
+
     // Highlights: a thin bright crescent towards the light and a softer one
     // opposite (light bouncing inside the slab). They gather where the edge
     // curves; straight edges only get a faint line.
@@ -185,6 +204,8 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let curved = 4.0 * nrm.x * nrm.x * nrm.y * nrm.y;
     let rim = pow(t, 10.0) * (0.3 + 0.7 * curved) * (1.0 * max(ndl, 0.0) + 0.6 * max(-ndl, 0.0));
     col += vec3<f32>(1.0) * u.fx2.x * rim;
+    // The far side of a thick plate sits a little deeper in shade.
+    col *= 1.0 - 0.05 * u.fx2.y * pow(t, 3.0) * max(-ndl, 0.0);
     // A faint dark contour at the very edge reads as the plate's thickness.
     col *= 1.0 - 0.6 * u.fx2.y * pow(t, 8.0) * (0.6 + 0.4 * (1.0 - max(ndl, 0.0)));
     // Hairline inner border, a little brighter on the lit side.
@@ -214,5 +235,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     // disabled or translucent UI.
     let m = mask * body;
     let alpha = m + shadow;
-    return vec4<f32>(col * m, alpha) * u.fx3.z;
+    // The shadow is a cool near-black, not neutral grey.
+    let rgb = col * m + vec3<f32>(0.01, 0.03, 0.09) * shadow;
+    return vec4<f32>(rgb, alpha) * u.fx3.z;
 }

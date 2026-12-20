@@ -141,11 +141,6 @@ fn expand_margin(rect: Rect, m: Margin, sign: f32) -> Rect {
 /// Apple never stacks glass on glass: what sits on glass uses fills,
 /// transparency and vibrancy, like a thin overlay that is part of it.
 fn flat_visuals(ui: &mut Ui, style: &GlassStyle) {
-    let highlight = if style.is_dark() {
-        Color32::from_white_alpha(36)
-    } else {
-        Color32::from_black_alpha(14)
-    };
     let fg = text_color(ui, style);
     let widgets = &mut ui.style_mut().visuals.widgets;
     for w in [
@@ -161,10 +156,12 @@ fn flat_visuals(ui: &mut Ui, style: &GlassStyle) {
     }
     widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
     widgets.inactive.bg_fill = Color32::TRANSPARENT;
-    widgets.hovered.weak_bg_fill = highlight;
-    widgets.hovered.bg_fill = highlight;
-    widgets.active.weak_bg_fill = highlight.gamma_multiply(1.6);
-    widgets.active.bg_fill = highlight.gamma_multiply(1.6);
+    // No flat hover or press fill: a control on glass answers a touch with
+    // glass of its own (see the app's `ui_glass::lens`), never a grey wash.
+    widgets.hovered.weak_bg_fill = Color32::TRANSPARENT;
+    widgets.hovered.bg_fill = Color32::TRANSPARENT;
+    widgets.active.weak_bg_fill = Color32::TRANSPARENT;
+    widgets.active.bg_fill = Color32::TRANSPARENT;
     ui.style_mut().visuals.selection.bg_fill = if style.is_dark() {
         Color32::from_white_alpha(56)
     } else {
