@@ -1,6 +1,5 @@
 /// Resolution of the off-screen live backdrop. Visible page content stays full resolution.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum LiveBackdropQuality {
     /// Native resolution, preserving the original rendering quality.
     #[default]

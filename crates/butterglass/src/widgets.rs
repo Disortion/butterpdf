@@ -8,12 +8,12 @@ use crate::GlassStyle;
 /// Sets the system accessibility settings every glass surface honours.
 /// Call it when they change (it is cheap to call every frame).
 pub fn set_accessibility(ctx: &Context, accessibility: Accessibility) {
-    ctx.data_mut(|d| d.insert_temp(Id::new("butterglass::accessibility"), accessibility));
+    ctx.data_mut(|d| d.insert_temp(Id::unique("butterglass::accessibility"), accessibility));
 }
 
 /// The accessibility settings last given to [`set_accessibility`].
 pub fn accessibility(ctx: &Context) -> Accessibility {
-    ctx.data(|d| d.get_temp::<Accessibility>(Id::new("butterglass::accessibility")))
+    ctx.data(|d| d.get_temp::<Accessibility>(Id::unique("butterglass::accessibility")))
         .unwrap_or_default()
 }
 
@@ -42,7 +42,7 @@ fn illumination(ctx: &Context, rect: Rect, off: bool) -> Illum {
     if off || rect.width().min(rect.height()) > 120.0 {
         return idle;
     }
-    let id = Id::new("butterglass::touch");
+    let id = Id::unique("butterglass::touch");
     let pass = ctx.cumulative_pass_nr();
     let (down, pos, origin) = ctx.input(|i| {
         (
@@ -71,8 +71,7 @@ fn illumination(ctx: &Context, rect: Rect, off: bool) -> Illum {
         }
         None => (0.0, rect.center()),
     };
-    let key = Id::new((
-        "butterglass::glow",
+    let key = Id::unique("butterglass::glow").with((
         (rect.min.x / 4.0) as i32,
         (rect.min.y / 4.0) as i32,
         (rect.width() / 4.0) as i32,
