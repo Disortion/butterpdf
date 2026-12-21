@@ -26,14 +26,12 @@ pub fn lozenge_style(theme: &Theme, tint: Option<Color32>) -> GlassStyle {
     };
     let tint = tint.unwrap_or_else(|| resting(theme));
     GlassStyle {
-        blur: 4.0,
-        refraction: 12.0,
-        edge_width: 9.0,
-        chromatic: 0.3,
+        blur: 5.0,
+        refraction: 9.0,
+        edge_width: 0.0,
+        chromatic: 0.06,
         tint,
-        brightness: if dark { 1.25 } else { 1.08 },
-        specular: 0.95,
-        border: 0.55,
+        brightness: if dark { 1.15 } else { 1.04 },
         shadow: 0.14,
         shadow_radius: 10.0,
         shadow_offset: 2.5,

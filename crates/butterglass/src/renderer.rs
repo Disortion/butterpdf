@@ -23,7 +23,8 @@ struct Uniforms {
     fx3: [f32; 4],   // shadow offset px, shadow spread px, painter opacity, srgb out
     fx4: [f32; 4],   // light dir x, y, max lod, backdrop scale
     glow: [f32; 4],  // touch x, y (px), glow amount, appear
-    extra: [f32; 4], // dim, glow radius px, 0, 0
+    extra: [f32; 4], // dim, glow radius px, magnify, 0
+    fx5: [f32; 4],   // sheen, rim strength, rim ring width px, 0
 }
 
 /// Where and how strongly the glass is lit from within by a touch.
@@ -393,6 +394,16 @@ impl GlassCallback {
         } else {
             2.0 + 3.0 * smoothing
         };
+        // The rim band: about half the corner radius, 8 to 20 points, and under
+        // a third of the short side so the middle stays clear. A style that
+        // names a width wins.
+        let band = if s.edge_width > 0.0 {
+            s.edge_width * ppp
+        } else {
+            (radius * 0.5).clamp(8.0 * ppp, 20.0 * ppp)
+        }
+        .min(half_min * 2.0 * 0.32)
+        .max(1.0);
         // Color32 is premultiplied; the shader mixes towards straight colours.
         let unpremultiply = |c: egui::Color32| {
             let [r, g, b, a] = c.to_normalized_gamma_f32();
@@ -415,7 +426,7 @@ impl GlassCallback {
             bd: px(self.backdrop_rect),
             tint: unpremultiply(s.tint),
             fill: unpremultiply(self.fill),
-            shape: [radius, exponent, s.edge_width * ppp, s.refraction * ppp],
+            shape: [radius, exponent, band, s.refraction * ppp],
             fx1: [s.blur * ppp, s.chromatic, s.brightness, s.saturation],
             fx2: [s.specular, s.border, s.shadow, s.shadow_radius * ppp],
             fx3: [
@@ -432,6 +443,7 @@ impl GlassCallback {
                 s.appear,
             ],
             extra: [s.dim, self.illum.radius * ppp, s.magnify, 0.0],
+            fx5: [s.sheen, s.specular, ppp, 0.0],
         }
     }
 }

@@ -29,7 +29,9 @@ pub struct GlassStyle {
     pub blur: f32,
     /// Maximum displacement of the backdrop at the edge (lens effect).
     pub refraction: f32,
-    /// Width of the lens zone measured inwards from the edge.
+    /// Width of the rim band that bends the backdrop, measured inwards from
+    /// the edge. 0 = automatic: about half the corner radius, 8 to 20 points,
+    /// under a third of the short side.
     pub edge_width: f32,
     /// How much the glass magnifies what is behind it, as a fraction (0.03
     /// = 3% closer). A thicker lens (held, lifted) magnifies more.
@@ -42,8 +44,11 @@ pub struct GlassStyle {
     pub brightness: f32,
     /// Backdrop saturation multiplier.
     pub saturation: f32,
-    /// Rim-light strength, 0..=1.
+    /// Rim strength, 0..=1: how bright the uneven rim ring is (bright at the
+    /// upper-left, faint on the sides, bright again at the lower-right).
     pub specular: f32,
+    /// Sheen over the top third of the glass, 0..=1.
+    pub sheen: f32,
     /// Inner border strength, 0..=1.
     pub border: f32,
     /// Drop shadow strength, 0..=1. The shadow adapts to what is behind it.
@@ -81,19 +86,24 @@ impl GlassStyle {
         Self {
             corner_radius: 22.0,
             corner_smoothing: 0.6,
-            blur: 4.5,
-            refraction: 24.0,
-            edge_width: 14.0,
-            magnify: 0.025,
-            chromatic: 0.35,
-            tint: Color32::from_rgba_unmultiplied_const(250, 252, 255, 30),
-            brightness: 1.04,
-            saturation: 1.45,
-            specular: 0.8,
-            border: 0.4,
-            shadow: 0.11,
-            shadow_radius: 20.0,
-            shadow_offset: 5.0,
+            // Blur happens after the bend, so the bend shows in the soft
+            // picture's shapes and colour edges.
+            blur: 9.0,
+            refraction: 11.0,
+            edge_width: 0.0,
+            magnify: 0.0,
+            chromatic: 0.06,
+            // The tint while the glass is bending (a lighter one than a
+            // flat frosted pane needs, so the bend reads).
+            tint: Color32::from_rgba_unmultiplied_const(252, 252, 254, 107),
+            brightness: 1.0,
+            saturation: 1.7,
+            specular: 1.0,
+            sheen: 0.30,
+            border: 0.35,
+            shadow: 0.10,
+            shadow_radius: 26.0,
+            shadow_offset: 8.0,
             shadow_spread: 0.0,
             dim: 0.0,
             appear: 1.0,
@@ -105,13 +115,16 @@ impl GlassStyle {
     /// *Regular*, dark scheme: dimmed content with a faint white lift, so
     /// chrome still reads as chrome on a dark page, not as a hole in it.
     pub const fn regular_dark() -> Self {
+        // Authored for the dark scheme, not the light one at another
+        // opacity: a dark tint, a faint white rim, half the sheen, a deep
+        // shadow.
         Self {
-            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 14),
-            brightness: 0.8,
-            saturation: 1.45,
-            specular: 0.55,
-            border: 0.4,
-            shadow: 0.22,
+            tint: Color32::from_rgba_unmultiplied_const(30, 30, 34, 122),
+            specular: 0.26,
+            sheen: 0.15,
+            shadow: 0.5,
+            shadow_radius: 34.0,
+            shadow_offset: 10.0,
             dark_scheme: true,
             ..Self::regular()
         }
@@ -124,11 +137,10 @@ impl GlassStyle {
     pub const fn clear() -> Self {
         Self {
             blur: 0.5,
-            refraction: 30.0,
-            edge_width: 30.0,
-            magnify: 0.04,
-            chromatic: 0.4,
-            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 10),
+            refraction: 14.0,
+            chromatic: 0.06,
+            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 20),
+            sheen: 0.18,
             ..Self::regular()
         }
     }
@@ -138,21 +150,20 @@ impl GlassStyle {
     /// edge, a deeper, softer shadow. Thickness is already built in, so it
     /// is not size-adaptive.
     pub const fn panel() -> Self {
+        // Glass that carries words keeps the full tint so its labels hold
+        // their contrast over bright content.
         Self {
             corner_radius: 28.0,
-            blur: 16.0,
-            refraction: 18.0,
-            edge_width: 20.0,
-            magnify: 0.012,
-            chromatic: 0.2,
-            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 72),
-            brightness: 1.0,
-            saturation: 1.3,
-            specular: 0.55,
-            border: 0.35,
-            shadow: 0.14,
-            shadow_radius: 28.0,
-            shadow_offset: 8.0,
+            blur: 24.0,
+            refraction: 9.0,
+            chromatic: 0.04,
+            tint: Color32::from_rgba_unmultiplied_const(252, 252, 254, 184),
+            saturation: 1.4,
+            specular: 0.8,
+            sheen: 0.22,
+            shadow: 0.12,
+            shadow_radius: 30.0,
+            shadow_offset: 10.0,
             size_adaptive: false,
             ..Self::regular()
         }
@@ -161,12 +172,10 @@ impl GlassStyle {
     /// [`Self::panel`], dark scheme.
     pub const fn panel_dark() -> Self {
         Self {
-            tint: Color32::from_rgba_unmultiplied_const(255, 255, 255, 16),
-            brightness: 0.75,
-            saturation: 1.2,
-            specular: 0.45,
-            border: 0.35,
-            shadow: 0.3,
+            tint: Color32::from_rgba_unmultiplied_const(38, 38, 43, 184),
+            specular: 0.22,
+            sheen: 0.12,
+            shadow: 0.55,
             dark_scheme: true,
             ..Self::panel()
         }
@@ -226,6 +235,7 @@ impl GlassStyle {
         let t = t * t * (3.0 - 2.0 * t);
         self.refraction *= 1.0 + 0.5 * t;
         self.edge_width *= 1.0 + 0.8 * t;
+        self.sheen *= 1.0 + 0.2 * t;
         self.blur *= 1.0 + 0.6 * t;
         self.shadow *= 1.0 + 0.6 * t;
         self.shadow_radius *= 1.0 + 0.8 * t;
@@ -255,27 +265,32 @@ impl GlassStyle {
     /// Motion drops the materialize animation.
     pub fn with_accessibility(mut self, a: Accessibility) -> Self {
         let (r, g, b): (u8, u8, u8) = if self.dark_scheme {
-            (24, 24, 26)
+            (32, 32, 36)
         } else {
-            (255, 255, 255)
+            (252, 252, 254)
         };
         if a.reduce_transparency {
+            // Bending is part of the transparency: off, along with the
+            // see-through. The glass becomes a near-solid pane (about 92%).
             self.blur = self.blur.max(40.0);
+            self.refraction = 0.0;
             self.magnify = 0.0;
-            self.refraction *= 0.3;
             self.chromatic = 0.0;
             self.saturation = 1.0;
-            self.tint = Color32::from_rgba_unmultiplied(r, g, b, 184);
+            self.tint = Color32::from_rgba_unmultiplied(r, g, b, 235);
         }
         if a.increase_contrast {
             self.refraction = 0.0;
+            self.magnify = 0.0;
             self.chromatic = 0.0;
             self.specular = 0.0;
+            self.sheen = 0.0;
             self.saturation = 1.0;
             self.border = 1.0;
-            self.tint = Color32::from_rgba_unmultiplied(r, g, b, 236);
+            self.tint = Color32::from_rgba_unmultiplied(r, g, b, 242);
         }
         if a.reduce_motion {
+            // The bend is never animated.
             self.appear = 1.0;
         }
         self

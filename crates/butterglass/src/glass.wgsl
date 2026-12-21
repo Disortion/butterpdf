@@ -3,8 +3,11 @@
 // All coordinates are physical pixels (framebuffer space).
 //
 // The layers follow Apple's description of the material:
-//   lensing      light bends at the edge (displaced, slightly dispersed taps)
-//   highlights   a rim light that follows the geometry, plus a hairline
+//   lensing      inside a rim band the glass shows content from further
+//                INWARD, strongest at the outline (a thick lens edge), with a
+//                very slight colour fringe
+//   highlights   an uneven rim ring (bright upper-left, faint on the sides,
+//                bright again lower-right) and a sheen over the top third
 //   shadow       grounds the shape; stronger over busy content (text),
 //                weaker over a plain light background
 //   illumination the material glows from within where it is touched
@@ -25,6 +28,7 @@ struct Uniforms {
     fx4: vec4<f32>,    // light dir x, y, max lod, backdrop scale
     glow: vec4<f32>,   // touch x, y, glow amount, appear (0 = not yet, 1 = there)
     extra: vec4<f32>,  // dim, glow radius, magnify, 0
+    fx5: vec4<f32>,    // sheen, rim strength, rim ring width px, 0
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
@@ -148,26 +152,30 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     }
 
     let nrm = shape_normal(p - center, half, r, n);
+    let depth = max(-d, 0.0);
 
-    // Lens profile: 0 deep inside, 1 at the edge; rounded-glass falloff.
-    let t = clamp((d + edge_w) / edge_w, 0.0, 1.0);
-    let lens = (1.0 - sqrt(max(1.0 - t * t, 0.0))) * appear;
-    let disp = nrm * u.shape.w * lens;
-    // A thick lens magnifies: what is behind it is sampled a little closer
-    // to the middle than where it sits.
+    // The bend. Inside the rim band (the "bezel") every pixel samples the
+    // backdrop from further inward: 1 at the outline, 0 at the inner edge of
+    // the band, a steep curve like the rim of a thick convex lens, so content
+    // near the edge looks pulled outward and curved while the middle stays
+    // clear.
+    let t = clamp(1.0 - depth / edge_w, 0.0, 1.0);
+    let lens = pow(t * t * (3.0 - 2.0 * t), 1.6) * appear;
+    let disp = -nrm * u.shape.w * lens;
+    // An optional slight zoom across the whole surface.
     let pm = center + (p - center) * (1.0 - u.extra.z);
 
+    // Blur happens after the bend (the pyramid level and the diagonal taps).
     let lod = clamp(log2(max(u.fx1.x * u.fx4.w * 0.5, 1.0)), 0.0, u.fx4.z);
     var col: vec3<f32>;
     if (u.fx1.y > 0.001) {
-        // Dispersion: the red and blue taps ride a little further/shorter
-        // along the lens; the (blurred) green tap carries the frost.
-        let k = u.fx1.y * 0.5;
-        let g = sample_backdrop(pm + disp, lod);
+        // Colour fringe: red is bent by the full amount, green and blue by
+        // slightly less.
+        let k = u.fx1.y;
         col = vec3<f32>(
-            tap(pm + disp * (1.0 + k), lod).r,
-            g.g,
-            tap(pm + disp * (1.0 - k), lod).b,
+            tap(pm + disp, lod).r,
+            sample_backdrop(pm + disp * (1.0 - k), lod).g,
+            tap(pm + disp * (1.0 - 2.0 * k), lod).b,
         );
     } else {
         col = sample_backdrop(pm + disp, lod);
@@ -178,43 +186,40 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     col = mix(vec3<f32>(luma(col)), col, u.fx1.w) * u.fx1.z;
     col = col * (1.0 - u.extra.x * 0.35);
     col = mix(col, u.tint.rgb, u.tint.a);
-    // The lens gathers light: the thick edge reads a touch brighter.
-    col = col * (1.0 + 0.12 * lens);
 
-    // Reflection: glass mirrors its surroundings at the rim. The backdrop
-    // just outside the edge is folded back across it and laid over the
-    // thick part of the lens, brighter and a little blurrier than the
-    // refraction, strongest where the edge curves.
-    let depth = max(-d, 0.0);
+    // Reflection: the glass folds a little of what lies just outside its
+    // edge back across it, over the thick part of the rim.
     let band = 1.0 - smoothstep(0.0, edge_w * 0.55, depth);
     let curv = 4.0 * nrm.x * nrm.x * nrm.y * nrm.y;
     if (band > 0.0 && u.fx2.x > 0.0) {
         let mirror = tap(p + nrm * (2.0 * depth + 2.0), min(lod + 1.0, u.fx4.z));
-        col = mix(col, mirror * 1.08 + vec3<f32>(0.05), band * u.fx2.x * 0.42 * (0.45 + 0.55 * curv));
+        col = mix(col, mirror * 1.08 + vec3<f32>(0.05), band * u.fx2.x * 0.22 * (0.45 + 0.55 * curv));
     }
-
-    // Volume: a soft glow from the edges inwards, the top of the slab a
-    // touch lighter than the bottom.
-    let uy = clamp((p.y - u.rect.y) / max(u.rect.w - u.rect.y, 1.0), 0.0, 1.0);
+    // A soft inner glow from the rim inwards.
     let inner = pow(1.0 - clamp(depth / (edge_w * 1.4), 0.0, 1.0), 2.0);
-    col += vec3<f32>(1.0) * inner * 0.07 * u.fx2.x;
-    col *= 1.0 + 0.04 * (0.5 - uy) * u.fx2.x;
+    col += vec3<f32>(1.0) * inner * 0.06 * u.fx2.x;
 
-    // Highlights: a thin bright crescent towards the light and a softer one
-    // opposite (light bouncing inside the slab). They gather where the edge
-    // curves; straight edges only get a faint line.
-    let ndl = dot(nrm, u.fx4.xy);
-    let curved = 4.0 * nrm.x * nrm.x * nrm.y * nrm.y;
-    let rim = pow(t, 10.0) * (0.3 + 0.7 * curved) * (1.0 * max(ndl, 0.0) + 0.6 * max(-ndl, 0.0));
-    col += vec3<f32>(1.0) * u.fx2.x * rim;
-    // The far side of a thick plate sits a little deeper in shade.
-    col *= 1.0 - 0.05 * u.fx2.y * pow(t, 3.0) * max(-ndl, 0.0);
-    // A faint dark contour at the very edge reads as the plate's thickness.
-    col *= 1.0 - 0.6 * u.fx2.y * pow(t, 8.0) * (0.6 + 0.4 * (1.0 - max(ndl, 0.0)));
-    // Hairline inner border, a little brighter on the lit side.
-    let ring = 1.0 - smoothstep(0.0, 1.2, abs(d + 0.7));
-    let ring_a = u.fx2.y * ring * (0.32 + 0.4 * max(ndl, 0.0) + 0.18 * max(-ndl, 0.0));
-    col = mix(col, vec3<f32>(1.0), ring_a);
+    // The rim: a thin ring just inside the outline whose brightness runs
+    // along a 135 degree gradient: 0.9 at the upper-left, 0.16 along the
+    // sides (at 45%), 0.55 at the lower-right. A uniform white border reads
+    // as a sticker; this uneven one reads as a bevel catching light.
+    let q = (p - u.rect.xy) / max(u.rect.zw - u.rect.xy, vec2<f32>(1.0));
+    let s = clamp((q.x + q.y) * 0.5, 0.0, 1.0);
+    let rim_a = select(mix(0.9, 0.16, s / 0.45), mix(0.16, 0.55, (s - 0.45) / 0.55), s > 0.45);
+    let ring_w = max(u.fx5.z, 1.0);
+    let ring = 1.0 - smoothstep(ring_w * 0.4, ring_w * 1.1, abs(d + ring_w * 0.5));
+    col = mix(col, vec3<f32>(1.0), clamp(rim_a * ring * u.fx5.y, 0.0, 1.0));
+
+    // The sheen: white over the top of the glass, 100% of its strength at
+    // the top, 20% at a third of the height, gone by 62%.
+    let h = clamp((p.y - u.rect.y) / max(u.rect.w - u.rect.y, 1.0), 0.0, 1.0);
+    let sheen_g = select(mix(1.0, 0.2, h / 0.34), mix(0.2, 0.0, (h - 0.34) / 0.28), h > 0.34);
+    let sheen_f = select(sheen_g, 0.0, h > 0.62);
+    col = mix(col, vec3<f32>(1.0), clamp(u.fx5.x * sheen_f, 0.0, 1.0));
+
+    // A faint dark contour at the very edge (a hard one under Increase
+    // Contrast) reads as the plate's thickness.
+    col *= 1.0 - (0.3 * u.fx2.y + 0.5 * max(u.fx2.y - 0.6, 0.0)) * pow(t, 8.0);
 
     // Illumination: where the glass is touched it lights up from within; the
     // glow starts under the finger and spreads through the element (and, with
