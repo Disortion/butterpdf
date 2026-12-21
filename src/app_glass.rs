@@ -1053,7 +1053,13 @@ impl GlassApp {
                     live.run_with_quality(ui, self.theme.canvas_bg, quality, |ui| {
                         let twin = *ui.ctx() != main_ctx;
                         if self.picker.is_open() {
-                            picked = self.picker.ui(ui, &self.theme);
+                            // Only the pass that sees input may report a
+                            // tap: the off-screen pass runs second with no
+                            // events and would overwrite it with nothing.
+                            let choice = self.picker.ui(ui, &self.theme);
+                            if !twin {
+                                picked = choice;
+                            }
                         } else if self.board_mode {
                             // The whiteboard: an infinite writing surface with
                             // no PDF behind it (its own ledges dock over it).
@@ -1066,7 +1072,7 @@ impl GlassApp {
                             // No tabs, or the active tab is still loading: the
                             // empty screen (its `opening` branch shows the
                             // spinner instead of the chooser).
-                            empty_action = empty_state(
+                            let action = empty_state(
                                 ui,
                                 &self.theme,
                                 &self.settings.recent,
@@ -1074,6 +1080,9 @@ impl GlassApp {
                                     .get(self.active)
                                     .and_then(|t| t.opening.as_deref()),
                             );
+                            if !twin {
+                                empty_action = action;
+                            }
                         } else {
                             let Some(tab) = self.tabs.get_mut(self.active) else {
                                 return;

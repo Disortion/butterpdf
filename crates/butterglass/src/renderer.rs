@@ -256,17 +256,11 @@ impl GlassResources {
     }
 
     /// Binds the live view when one was produced this pass, else the static backdrop.
-    fn bind_current(&mut self, device: &wgpu::Device, new_pass: bool) -> f32 {
-        if new_pass {
-            // A live frame is consumed by the pass it was produced in.
-            if self
-                .live
-                .as_ref()
-                .is_some_and(|(_, _, frame, _)| self.bound_live == Some(*frame))
-            {
-                self.live = None;
-            }
-        }
+    fn bind_current(&mut self, device: &wgpu::Device) -> f32 {
+        // The last off-screen render stays bound until a newer one replaces
+        // it. Dropping it at the start of a pass left glass drawn before the
+        // page (the tab strip), or a repaint that rendered no new page, with
+        // the blank fallback: white glass.
         match &self.live {
             Some((view, lod, frame, scale)) => {
                 self.current_backdrop_scale = *scale;
@@ -327,7 +321,7 @@ impl GlassResources {
             self.capacity *= 2;
             self.bound_live = Some(u64::MAX); // force a rebuild against the new buffer
         }
-        self.current_lod = self.bind_current(device, new_pass);
+        self.current_lod = self.bind_current(device);
         let slot = self.next_slot;
         self.next_slot += 1;
         slot
