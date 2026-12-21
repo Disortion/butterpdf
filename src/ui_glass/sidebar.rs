@@ -4,7 +4,7 @@
 //! (ellipsised by hand, since the painter has no truncation); the selected
 //! row gets a soft accent wash and a small accent bar.
 
-use egui::{pos2, vec2, Align2, Color32, FontId, Rect, RichText, Sense};
+use egui::{vec2, Align2, Color32, FontId, RichText, Sense};
 
 use crate::search::SearchHit;
 use crate::ui::field::TextField;
@@ -156,14 +156,6 @@ fn result_row(ui: &mut egui::Ui, theme: &Theme, selected: bool, hit: &SearchHit)
             theme,
             selected.then(|| super::lens::selected(theme)),
         );
-        if selected {
-            // small accent bar on the left edge, clear of the rounded corners
-            let bar = Rect::from_min_max(
-                pos2(rect.left(), rect.top() + 10.0),
-                pos2(rect.left() + 3.0, rect.bottom() - 10.0),
-            );
-            p.rect_filled(bar, 1.0, theme.accent);
-        }
         let snippet_font = FontId::proportional(13.0);
         let max_w = (rect.width() - 28.0).max(20.0);
         let snippet = fit_text(&p, &hit.snippet, &snippet_font, theme.bar_text, max_w);

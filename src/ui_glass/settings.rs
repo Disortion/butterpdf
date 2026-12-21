@@ -282,6 +282,15 @@ fn theme_card(ui: &mut Ui, mode: Mode, width: f32, selected: bool, chrome: &Them
     let preview = Theme::new(mode);
     let (rect, resp) = ui.allocate_exact_size(vec2(width, 96.0), Sense::click());
     if ui.is_rect_visible(rect) {
+        // The chosen palette sits on a halo of tinted glass.
+        super::lens::highlight(
+            ui,
+            &resp,
+            rect.expand(4.0),
+            18.0,
+            chrome,
+            selected.then(|| super::lens::selected(chrome)),
+        );
         let p = ui.painter();
         p.rect_filled(rect, 14, preview.canvas_bg);
         // The page on the canvas.
@@ -326,12 +335,6 @@ fn theme_card(ui: &mut Ui, mode: Mode, width: f32, selected: bool, chrome: &Them
             preview.bar_text,
         );
         if selected {
-            p.rect_stroke(
-                rect,
-                14,
-                Stroke::new(3.0, chrome.accent),
-                StrokeKind::Inside,
-            );
             let dot = pos2(rect.right() - 20.0, bar.center().y);
             p.circle_filled(dot, 10.0, chrome.accent);
             icons::paint(ui, Icon::Done, dot, 6.0, chrome.on_accent);

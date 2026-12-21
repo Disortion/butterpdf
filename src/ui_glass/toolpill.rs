@@ -280,7 +280,7 @@ fn bar_button(ui: &mut Ui, theme: &Theme, icon: Icon, enabled: bool, lit: bool) 
         ui,
         theme,
         icon,
-        theme.bar_text,
+        if lit { theme.accent } else { theme.bar_text },
         BTN,
         enabled,
         lit.then(|| super::lens::selected(theme)),

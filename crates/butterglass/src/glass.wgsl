@@ -166,7 +166,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let pm = center + (p - center) * (1.0 - u.extra.z);
 
     // Blur happens after the bend (the pyramid level and the diagonal taps).
-    let lod = clamp(log2(max(u.fx1.x * u.fx4.w * 0.5, 1.0)), 0.0, u.fx4.z);
+    let lod = clamp(log2(max(u.fx1.x * u.fx4.w * 0.2, 1.0)), 0.0, u.fx4.z);
     var col: vec3<f32>;
     if (u.fx1.y > 0.001) {
         // Colour fringe: red is bent by the full amount, green and blue by
@@ -186,18 +186,6 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     col = mix(vec3<f32>(luma(col)), col, u.fx1.w) * u.fx1.z;
     col = col * (1.0 - u.extra.x * 0.35);
     col = mix(col, u.tint.rgb, u.tint.a);
-
-    // Reflection: the glass folds a little of what lies just outside its
-    // edge back across it, over the thick part of the rim.
-    let band = 1.0 - smoothstep(0.0, edge_w * 0.55, depth);
-    let curv = 4.0 * nrm.x * nrm.x * nrm.y * nrm.y;
-    if (band > 0.0 && u.fx2.x > 0.0) {
-        let mirror = tap(p + nrm * (2.0 * depth + 2.0), min(lod + 1.0, u.fx4.z));
-        col = mix(col, mirror * 1.08 + vec3<f32>(0.05), band * u.fx2.x * 0.22 * (0.45 + 0.55 * curv));
-    }
-    // A soft inner glow from the rim inwards.
-    let inner = pow(1.0 - clamp(depth / (edge_w * 1.4), 0.0, 1.0), 2.0);
-    col += vec3<f32>(1.0) * inner * 0.06 * u.fx2.x;
 
     // The rim: a thin ring just inside the outline whose brightness runs
     // along a 135 degree gradient: 0.9 at the upper-left, 0.16 along the

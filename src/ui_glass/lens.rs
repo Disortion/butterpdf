@@ -24,10 +24,12 @@ pub fn lozenge_style(theme: &Theme, tint: Option<Color32>) -> GlassStyle {
     } else {
         GlassStyle::regular()
     };
+    let selection = tint.is_some();
     let tint = tint.unwrap_or_else(|| resting(theme));
     GlassStyle {
-        blur: 5.0,
-        refraction: 9.0,
+        // A selection is a soft lozenge; a press is a clear drop of glass.
+        blur: if selection { 8.0 } else { 2.0 },
+        refraction: 11.0,
         edge_width: 0.0,
         chromatic: 0.06,
         tint,
@@ -65,7 +67,7 @@ pub fn tinted(color: Color32) -> Color32 {
 /// An accent wash for a selected control: the accent as glass tint.
 pub fn selected(theme: &Theme) -> Color32 {
     let [r, g, b, _] = theme.accent.to_srgba_unmultiplied();
-    Color32::from_rgba_unmultiplied(r, g, b, 84)
+    Color32::from_rgba_unmultiplied(r, g, b, 52)
 }
 
 /// Paints the glass response of the control `resp` over `rect`: nothing
@@ -194,7 +196,8 @@ pub fn thumb_shape(ui: &Ui, theme: &Theme, rect: Rect, held: f32, tall: f32) -> 
         rect.center(),
         rect.size() * vec2(1.0 + 0.16 * lift, 1.0 + tall * lift),
     );
-    let mut style = lozenge_style(theme, None);
+    // The selection indicator: a lozenge of glass washed with the accent.
+    let mut style = lozenge_style(theme, Some(selected(theme)));
     style.magnify = 0.02 + 0.06 * held;
     style.refraction *= 1.0 + 0.5 * held;
     style.shadow = 0.12 + 0.12 * held;
@@ -265,7 +268,7 @@ pub fn segmented(
                 vec2(seg_w, size.y),
             );
             let (font, color) = if i == shown {
-                (FontId::new(font_size, uifont::semibold()), theme.bar_text)
+                (FontId::new(font_size, uifont::semibold()), theme.accent)
             } else {
                 (FontId::proportional(font_size), theme.bar_text_muted)
             };

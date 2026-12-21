@@ -88,18 +88,18 @@ impl GlassStyle {
             corner_smoothing: 0.6,
             // Blur happens after the bend, so the bend shows in the soft
             // picture's shapes and colour edges.
-            blur: 9.0,
-            refraction: 11.0,
+            blur: 2.5,
+            refraction: 14.0,
             edge_width: 0.0,
             magnify: 0.0,
             chromatic: 0.06,
             // The tint while the glass is bending (a lighter one than a
             // flat frosted pane needs, so the bend reads).
-            tint: Color32::from_rgba_unmultiplied_const(252, 252, 254, 107),
+            tint: Color32::from_rgba_unmultiplied_const(252, 252, 254, 68),
             brightness: 1.0,
             saturation: 1.7,
             specular: 1.0,
-            sheen: 0.30,
+            sheen: 0.22,
             border: 0.35,
             shadow: 0.10,
             shadow_radius: 26.0,
@@ -119,7 +119,7 @@ impl GlassStyle {
         // opacity: a dark tint, a faint white rim, half the sheen, a deep
         // shadow.
         Self {
-            tint: Color32::from_rgba_unmultiplied_const(30, 30, 34, 122),
+            tint: Color32::from_rgba_unmultiplied_const(30, 30, 34, 92),
             specular: 0.26,
             sheen: 0.15,
             shadow: 0.5,
@@ -154,10 +154,10 @@ impl GlassStyle {
         // their contrast over bright content.
         Self {
             corner_radius: 28.0,
-            blur: 24.0,
-            refraction: 9.0,
+            blur: 12.0,
+            refraction: 12.0,
             chromatic: 0.04,
-            tint: Color32::from_rgba_unmultiplied_const(252, 252, 254, 184),
+            tint: Color32::from_rgba_unmultiplied_const(252, 252, 254, 158),
             saturation: 1.4,
             specular: 0.8,
             sheen: 0.22,
@@ -172,7 +172,7 @@ impl GlassStyle {
     /// [`Self::panel`], dark scheme.
     pub const fn panel_dark() -> Self {
         Self {
-            tint: Color32::from_rgba_unmultiplied_const(38, 38, 43, 184),
+            tint: Color32::from_rgba_unmultiplied_const(38, 38, 43, 162),
             specular: 0.22,
             sheen: 0.12,
             shadow: 0.55,
