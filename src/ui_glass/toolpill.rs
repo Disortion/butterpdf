@@ -219,7 +219,8 @@ pub fn show(
             .constrain(false)
             .show(ctx, |ui| {
                 ui.set_opacity(opacity);
-                butterglass::Glass::new(super::chrome(theme).with_corner_radius(22.0))
+                // A card that carries words keeps the full tint.
+                butterglass::Glass::new(super::sheet(theme).with_corner_radius(22.0))
                     .morph_from(from, t)
                     .inner_margin(Margin::same(CARD_PAD as i8))
                     .show(ui, |ui| {
