@@ -12,7 +12,7 @@
 //! (which egui text fields never summon). A real keyboard works too:
 //! click the dial (or press Ctrl+G), type digits, press Enter.
 
-use egui::{Align2, Color32, Margin, Pos2, Rect, RichText, Sense, Stroke, StrokeKind};
+use egui::{Align2, Color32, Margin, Pos2, Rect, RichText, Sense};
 
 use crate::ui::font as uifont;
 use crate::ui::icons::{self, Icon};
@@ -206,12 +206,16 @@ fn page_dial(
 
     let typing = st.keypad_open && !st.keypad_value.is_empty();
     let invalid = typing && st.target(view.pages).is_none();
-    let painter = ui.painter();
-    let _ = painter;
-    butterglass::paint_glass(ui, rect, &super::chrome(theme).with_corner_radius(12.0));
-    if st.keypad_open {
-        painter.rect_stroke(rect, 12, Stroke::new(2.0, theme.accent), StrokeKind::Inside);
-    }
+    let style = super::chrome(theme).with_corner_radius(12.0);
+    butterglass::paint_glass(
+        ui,
+        rect,
+        &if st.keypad_open {
+            style.with_tint(super::lens::selected(theme))
+        } else {
+            style
+        },
+    );
 
     let number = if typing {
         st.keypad_value.clone()

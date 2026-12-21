@@ -252,12 +252,18 @@ fn icon_chip(ui: &mut Ui, theme: &Theme, icon: Icon, tooltip: &str, selected: bo
 fn swatch(ui: &mut Ui, theme: &Theme, color: Color32, selected: bool) -> bool {
     let (rect, resp) =
         ui.allocate_exact_size(vec2(TOUCH_TARGET * 0.8, TOUCH_TARGET * 0.8), Sense::click());
+    // The chosen colour sits in a lozenge of glass.
+    super::lens::highlight(
+        ui,
+        &resp,
+        rect.shrink(1.0),
+        rect.width() / 2.0,
+        theme,
+        selected.then(|| super::lens::selected(theme)),
+    );
     let p = ui.painter();
     p.circle_filled(rect.center(), 11.0, color);
     p.circle_stroke(rect.center(), 11.0, Stroke::new(1.0, theme.hairline));
-    if selected {
-        p.circle_stroke(rect.center(), 15.0, Stroke::new(2.5, theme.accent));
-    }
     resp.clicked()
 }
 

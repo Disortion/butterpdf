@@ -202,7 +202,7 @@ fn tab_chip(
             shown,
             font,
             if is_active {
-                theme.bar_text
+                theme.accent
             } else {
                 theme.bar_text_muted
             },

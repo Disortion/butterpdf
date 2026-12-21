@@ -1040,14 +1040,11 @@ impl GlassApp {
             // once in the twin context with no input events); the twin
             // flag tells the viewers to paint and advance nothing.
             let live = self.live.clone();
-            // The off-screen copy exists to be blurred and refracted, so
-            // it does not need full resolution: phones render it at half,
-            // desktops at three quarters — the glass still shows the page
-            // legibly through its frost.
-            #[cfg(target_os = "android")]
-            let quality = butterglass::LiveBackdropQuality::Performance;
-            #[cfg(not(target_os = "android"))]
-            let quality = butterglass::LiveBackdropQuality::Balanced;
+            // The glass is clear enough to read through, so the copy it
+            // refracts is rendered at full resolution (a half-size copy
+            // showed as a blur of its own). An unchanged page is not drawn
+            // again, so this costs nothing while the page is still.
+            let quality = butterglass::LiveBackdropQuality::Full;
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(self.theme.canvas_bg))
                 .show(ui, |ui| {

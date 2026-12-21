@@ -783,14 +783,6 @@ fn chip(ui: &mut Ui, theme: &Theme, label: &str, selected: bool) -> egui::Respon
             }),
         );
         let p = ui.painter();
-        if selected {
-            p.rect_stroke(
-                rect,
-                19.0,
-                Stroke::new(1.5, theme.accent),
-                egui::StrokeKind::Inside,
-            );
-        }
         let pos = rect.center() - galley.size() / 2.0;
         p.galley(pos, galley, color);
     }
