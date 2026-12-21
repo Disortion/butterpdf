@@ -313,12 +313,16 @@ fn keypad(
     let t = motion::slide_in(ctx, "keypad", 0.0);
     let area = egui::Area::new(egui::Id::unique("butterpdf-keypad"))
         .order(egui::Order::Foreground)
-        .pivot(Align2::CENTER_BOTTOM)
+        // The dial sits in the bottom-right corner: a pad centred on it
+        // would hang off the side of the screen. Hang it from the dial's
+        // right edge instead, and keep it inside the screen whatever the
+        // size.
+        .pivot(Align2::RIGHT_BOTTOM)
         .fixed_pos(Pos2::new(
-            dial.center().x,
+            (dial.right() + 10.0).min(ctx.input(|i| i.content_rect()).right() - 8.0),
             ledge_top - 10.0 + (1.0 - t) * 30.0,
         ))
-        .constrain(false)
+        .constrain(true)
         .show(ctx, |ui| {
             ui.set_opacity(t.clamp(0.0, 1.0));
             butterglass::Glass::new(super::chrome(theme).with_corner_radius(20.0))
