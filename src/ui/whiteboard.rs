@@ -22,9 +22,10 @@ use std::path::Path;
 use egui::{Color32, Pos2, Rect, Sense, Ui, Vec2};
 
 use crate::storage::{from_stored, to_stored, StoredStroke};
+use crate::ui::colorpicker;
 use crate::ui::font as uifont;
 use crate::ui::gestures::{Gesture, GestureEngine, InkStroke};
-use crate::ui::icons::{self, Icon};
+use crate::ui::icons::Icon;
 use crate::ui::ink::{
     original_index, paint_stroke, stroke_hit, InkEdit, InkStyle, Tool, UNDO_LIMIT,
 };
@@ -741,6 +742,16 @@ impl Whiteboard {
                                     egui::vec2(TOUCH_TARGET * 0.8, TOUCH_TARGET * 0.8),
                                     Sense::click(),
                                 );
+                                #[cfg(feature = "glass")]
+                                crate::ui_glass::lens::highlight(
+                                    ui,
+                                    &resp,
+                                    rect.shrink(1.0),
+                                    rect.width() / 2.0,
+                                    theme,
+                                    (self.board_color() == c)
+                                        .then(|| crate::ui_glass::lens::selected(theme)),
+                                );
                                 let p = ui.painter();
                                 p.circle_filled(rect.center(), 11.0, c);
                                 p.circle_stroke(
@@ -748,6 +759,7 @@ impl Whiteboard {
                                     11.0,
                                     egui::Stroke::new(1.0, theme.hairline),
                                 );
+                                #[cfg(not(feature = "glass"))]
                                 if self.board_color() == c {
                                     p.circle_stroke(
                                         rect.center(),
@@ -759,6 +771,13 @@ impl Whiteboard {
                                     self.set_board_color(c);
                                 }
                             }
+                            colorpicker::chip(
+                                ui,
+                                theme,
+                                "board",
+                                self.board_color(),
+                                !BOARD_COLORS.contains(&self.board_color()),
+                            );
                         });
                     });
                 });
@@ -769,11 +788,29 @@ impl Whiteboard {
                         .interact_pos()
                         .is_some_and(|p| !colors_rect.contains(p) && !nav_rect.contains(p))
             });
-            if pressed_outside {
+            if pressed_outside && !colorpicker::is_open(ctx, "board") {
                 self.color_open = false;
             }
             floating.push(colors_rect);
         }
+        // Colour pickers: the ink's (while its palette is out) and the
+        // board's.
+        if hidden || !self.style.palette_open() {
+            colorpicker::set_open(ctx, "ink", false);
+        }
+        if hidden {
+            colorpicker::set_open(ctx, "board", false);
+        }
+        let (picked, picker) = colorpicker::show(ctx, theme, "ink", self.style.color, canvas);
+        if let Some(c) = picked {
+            self.style.color = c;
+        }
+        floating.extend(picker);
+        let (picked, picker) = colorpicker::show(ctx, theme, "board", self.board_color(), canvas);
+        if let Some(c) = picked {
+            self.set_board_color(c);
+        }
+        floating.extend(picker);
         self.floating_rects = floating.clone();
         floating
     }
@@ -791,16 +828,9 @@ impl Whiteboard {
     ) {
         let at_first = self.active == 0;
         let at_last = self.active + 1 >= self.boards.len();
-        if icons::pill_button(
-            ui,
-            Icon::Prev,
-            theme.bar_text,
-            Color32::TRANSPARENT,
-            btn,
-            !at_first,
-        )
-        .on_hover_text("Previous whiteboard")
-        .clicked()
+        if ledge_button(ui, theme, Icon::Prev, false, btn, !at_first)
+            .on_hover_text("Previous whiteboard")
+            .clicked()
         {
             self.prev_board();
         }
@@ -812,7 +842,17 @@ impl Whiteboard {
             egui::vec2(dial_w, btn)
         };
         let (rect, resp) = ui.allocate_exact_size(dial_size, Sense::click());
+        #[cfg(feature = "glass")]
+        crate::ui_glass::lens::highlight(
+            ui,
+            &resp,
+            rect,
+            14.0,
+            theme,
+            Some(crate::ui_glass::lens::resting(theme)),
+        );
         let painter = ui.painter();
+        #[cfg(not(feature = "glass"))]
         painter.rect_filled(rect, 14, theme.dial_bg);
         let label_galley = painter.layout_no_wrap(
             (self.active + 1).to_string(),
@@ -843,16 +883,9 @@ impl Whiteboard {
             painter.galley(Pos2::new(of_x, of_y), of_galley, Color32::WHITE);
         }
         let _ = resp.on_hover_text("Whiteboards — travel with the arrows");
-        if icons::pill_button(
-            ui,
-            Icon::Next,
-            theme.bar_text,
-            Color32::TRANSPARENT,
-            btn,
-            !at_last,
-        )
-        .on_hover_text("Next whiteboard")
-        .clicked()
+        if ledge_button(ui, theme, Icon::Next, false, btn, !at_last)
+            .on_hover_text("Next whiteboard")
+            .clicked()
         {
             self.next_board();
         }
@@ -860,40 +893,21 @@ impl Whiteboard {
             return;
         }
         // Board colour: the chip opens a swatch row above the ledge.
-        let fill = if self.color_open {
-            theme.accent.gamma_multiply(0.35)
-        } else {
-            Color32::TRANSPARENT
-        };
-        if icons::pill_button(ui, Icon::Palette, theme.bar_text, fill, btn, true)
+        if ledge_button(ui, theme, Icon::Palette, self.color_open, btn, true)
             .on_hover_text("Board colour")
             .clicked()
         {
             self.color_open = !self.color_open;
         }
-        if icons::pill_button(
-            ui,
-            Icon::Clear,
-            theme.bar_text,
-            Color32::TRANSPARENT,
-            btn,
-            self.boards.len() > 1,
-        )
-        .on_hover_text("Delete this whiteboard")
-        .clicked()
+        if ledge_button(ui, theme, Icon::Clear, false, btn, self.boards.len() > 1)
+            .on_hover_text("Delete this whiteboard")
+            .clicked()
         {
             self.delete_board();
         }
-        if icons::pill_button(
-            ui,
-            Icon::Plus,
-            theme.bar_text,
-            Color32::TRANSPARENT,
-            btn,
-            true,
-        )
-        .on_hover_text("New whiteboard")
-        .clicked()
+        if ledge_button(ui, theme, Icon::Plus, false, btn, true)
+            .on_hover_text("New whiteboard")
+            .clicked()
         {
             self.add_board();
         }
@@ -1028,6 +1042,33 @@ fn board_text(color: Color32) -> Color32 {
 
 /// Hit-target size of the ledge buttons (matches the document ledges).
 const LEDGE_BUTTON: f32 = 48.0;
+
+/// A ledge control. In the glass build it answers a touch with glass (and
+/// keeps a tinted lozenge while `lit`); the classic build fills it.
+fn ledge_button(
+    ui: &mut Ui,
+    theme: &Theme,
+    icon: Icon,
+    lit: bool,
+    size: f32,
+    enabled: bool,
+) -> egui::Response {
+    #[cfg(feature = "glass")]
+    {
+        let color = if lit { theme.accent } else { theme.bar_text };
+        let tint = lit.then(|| crate::ui_glass::lens::selected(theme));
+        crate::ui_glass::lens::icon_button(ui, theme, icon, color, size, enabled, tint)
+    }
+    #[cfg(not(feature = "glass"))]
+    {
+        let fill = if lit {
+            theme.accent.gamma_multiply(0.35)
+        } else {
+            Color32::TRANSPARENT
+        };
+        crate::ui::icons::pill_button(ui, icon, theme.bar_text, fill, size, enabled)
+    }
+}
 
 /// One whiteboard ledge shell. Classic paints the bar background; glass
 /// builds draw a capsule of liquid glass at the same rect with the same

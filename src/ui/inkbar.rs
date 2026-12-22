@@ -198,6 +198,13 @@ fn chip_body(
                 style.color = c;
             }
         }
+        crate::ui::colorpicker::chip(
+            ui,
+            theme,
+            "ink",
+            style.color,
+            !PALETTE.contains(&style.color),
+        );
         ui.separator();
     }
     for i in 0..3 {

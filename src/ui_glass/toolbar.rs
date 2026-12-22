@@ -101,6 +101,15 @@ pub fn show_ledge(
 
     floating.push(left_rect);
     floating.push(nav.response.rect);
+    // The ink's colour picker, open while the palette is.
+    if !view.palette_open || view.bar_hidden {
+        crate::ui::colorpicker::set_open(ctx, "ink", false);
+    }
+    let (picked, picker) = crate::ui::colorpicker::show(ctx, theme, "ink", ink.style.color, canvas);
+    if let Some(c) = picked {
+        ink.style.color = c;
+    }
+    floating.extend(picker);
     if st.keypad_open {
         let nav_top = nav.response.rect.top();
         let pad = keypad(ctx, theme, st, &view, dial_rect, nav_top, &mut hctx);
