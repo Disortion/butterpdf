@@ -31,6 +31,7 @@
 //!   pen-with-barrel, palm rejection.
 //! * [`icons`] / [`lucide`] — Lucide icon geometry, stroked as polylines.
 
+pub mod colorpicker;
 pub mod field;
 pub mod filedialog;
 pub mod filepicker;
