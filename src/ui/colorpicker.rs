@@ -244,6 +244,8 @@ pub fn show(
                 });
             });
         });
+    // Above the ink card, which shares its layer order.
+    ctx.move_to_top(area.response.layer_id);
     let color = hsv_to_rgb(h, s, v);
     let kept = if changed { color } else { current };
     ctx.data_mut(|d| d.insert_temp(memo, (h, s, v, kept)));

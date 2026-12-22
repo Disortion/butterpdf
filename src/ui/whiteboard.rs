@@ -655,6 +655,7 @@ impl Whiteboard {
                             self.clear_ink();
                         }
                     }
+                    #[cfg(not(feature = "glass"))]
                     ui.separator();
                 }
             });
@@ -682,7 +683,13 @@ impl Whiteboard {
                     }
                 }
                 inkbar::Part::Drawer => {
+                    #[cfg(not(feature = "glass"))]
                     ui.separator();
+                    // The glass card opens with its header.
+                    #[cfg(feature = "glass")]
+                    if inkbar::done_button(ui, theme) {
+                        self.style.done();
+                    }
                     if let Some(a) = inkbar::chips(ui, theme, &mut self.style, room, Surface::Board)
                     {
                         // Clear is one undoable step on this board.
@@ -690,9 +697,12 @@ impl Whiteboard {
                             self.clear_ink();
                         }
                     }
-                    ui.separator();
-                    if inkbar::done_button(ui, theme) {
-                        self.style.done();
+                    #[cfg(not(feature = "glass"))]
+                    {
+                        ui.separator();
+                        if inkbar::done_button(ui, theme) {
+                            self.style.done();
+                        }
                     }
                 }
             });

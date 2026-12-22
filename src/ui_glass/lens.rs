@@ -70,20 +70,10 @@ pub fn selected(theme: &Theme) -> Color32 {
     Color32::from_rgba_unmultiplied(r, g, b, 52)
 }
 
-/// Paints the glass response of the control `resp` over `rect`: nothing
-/// when idle, a faint glass under a hovering pointer, a lifted glass while
-/// pressed, and a tinted glass while `lit` is set (a selected control).
-/// Call it before drawing the control's label or icon, so they sit on top.
-pub fn highlight(
-    ui: &Ui,
-    resp: &Response,
-    rect: Rect,
-    radius: f32,
-    theme: &Theme,
-    lit: Option<Color32>,
-) {
+/// How present (0..=1) and how lifted a control's glass is right now.
+fn state(ui: &Ui, resp: &Response, lit: bool) -> (f32, f32) {
     let down = resp.is_pointer_button_down_on();
-    let target = if lit.is_some() || down {
+    let target = if lit || down {
         1.0
     } else if resp.hovered() {
         0.55
@@ -93,6 +83,23 @@ pub fn highlight(
     let ctx = ui.ctx();
     let appear = ctx.animate_value_with_time(resp.id.with("lens"), target, 0.16);
     let lift = ctx.animate_value_with_time(resp.id.with("lens-lift"), f32::from(down), 0.12);
+    (appear, lift)
+}
+
+/// Paints the glass response of the control `resp` over `rect`: nothing
+/// when idle, a faint glass under a hovering pointer, a lifted glass while
+/// pressed, and a tinted glass while `lit` is set (a selected control).
+/// Call it before drawing the control's label or icon, and [`cover_for`]
+/// after, so they read as lying under the glass.
+pub fn highlight(
+    ui: &Ui,
+    resp: &Response,
+    rect: Rect,
+    radius: f32,
+    theme: &Theme,
+    lit: Option<Color32>,
+) {
+    let (appear, lift) = state(ui, resp, lit.is_some());
     if appear <= 0.01 {
         return;
     }
@@ -101,6 +108,39 @@ pub fn highlight(
         .with_corner_radius(radius * (1.0 + 0.14 * lift))
         .with_appear(appear);
     butterglass::paint_glass(ui, grown, &style);
+}
+
+/// The light on the face of a lens: rim, sheen and a faint wash, with no
+/// backdrop of its own, so whatever was drawn before shows through it.
+pub fn cover(ui: &Ui, rect: Rect, radius: f32, theme: &Theme, appear: f32) {
+    let dark = theme.mode.is_dark();
+    let base = if dark {
+        GlassStyle::regular_dark()
+    } else {
+        GlassStyle::regular()
+    };
+    let style = GlassStyle {
+        overlay: true,
+        tint: Color32::from_white_alpha(if dark { 10 } else { 18 }),
+        specular: if dark { 0.45 } else { 1.0 },
+        sheen: if dark { 0.2 } else { 0.4 },
+        shadow: 0.0,
+        size_adaptive: false,
+        ..base
+    }
+    .with_corner_radius(radius)
+    .with_appear(appear);
+    butterglass::paint_glass(ui, rect, &style);
+}
+
+/// [`cover`] for the control whose glass [`highlight`] painted.
+pub fn cover_for(ui: &Ui, resp: &Response, rect: Rect, radius: f32, theme: &Theme, lit: bool) {
+    let (appear, lift) = state(ui, resp, lit);
+    if appear <= 0.01 {
+        return;
+    }
+    let grown = Rect::from_center_size(rect.center(), rect.size() * (1.0 + 0.14 * lift));
+    cover(ui, grown, radius * (1.0 + 0.14 * lift), theme, appear);
 }
 
 /// A round icon button for glass bars: no fill, glass under a touch.
@@ -129,7 +169,16 @@ pub fn icon_button(
         } else {
             color.gamma_multiply(0.35)
         };
-        icons::paint(ui, icon, rect.center(), size * 0.5, c);
+        // Pressed, the lens magnifies the icon lying under it.
+        let lift = if enabled {
+            state(ui, &resp, lit.is_some()).1
+        } else {
+            0.0
+        };
+        icons::paint(ui, icon, rect.center(), size * 0.5 * (1.0 + 0.18 * lift), c);
+        if enabled {
+            cover_for(ui, &resp, rect, size / 2.0, theme, lit.is_some());
+        }
     }
     resp
 }
@@ -189,13 +238,18 @@ pub fn thumb(ui: &Ui, theme: &Theme, rect: Rect, held: f32, tall: f32) {
     ui.painter().add(thumb_shape(ui, theme, rect, held, tall));
 }
 
-/// [`thumb`] as a shape, for a paint slot reserved behind other widgets.
-pub fn thumb_shape(ui: &Ui, theme: &Theme, rect: Rect, held: f32, tall: f32) -> egui::Shape {
+/// Where a thumb held `held` (0..=1) is drawn.
+pub fn lifted(rect: Rect, held: f32, tall: f32) -> Rect {
     let lift = super::ease_out_back(held).clamp(0.0, 1.15);
-    let grown = Rect::from_center_size(
+    Rect::from_center_size(
         rect.center(),
         rect.size() * vec2(1.0 + 0.16 * lift, 1.0 + tall * lift),
-    );
+    )
+}
+
+/// [`thumb`] as a shape, for a paint slot reserved behind other widgets.
+pub fn thumb_shape(ui: &Ui, theme: &Theme, rect: Rect, held: f32, tall: f32) -> egui::Shape {
+    let grown = lifted(rect, held, tall);
     // The selection indicator: a lozenge of glass washed with the accent.
     let mut style = lozenge_style(theme, Some(selected(theme)));
     style.magnify = 0.02 + 0.06 * held;
@@ -278,6 +332,9 @@ pub fn segmented(
             let pos = seg.center() - galley.size() / 2.0;
             ui.painter().galley(pos, galley, color);
         }
+        // The thumb's glass lies over the label.
+        let over = lifted(thumb_rect, held, 0.5);
+        cover(ui, over, over.height() / 2.0, theme, 1.0);
     }
     chosen
 }

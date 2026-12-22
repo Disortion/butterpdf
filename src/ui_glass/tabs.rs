@@ -126,6 +126,9 @@ pub fn show(
                     ui.painter().set(track_slot, track_shape);
                     let thumb_shape = super::lens::thumb_shape(ui, theme, thumb, held, 0.12);
                     ui.painter().set(thumb_slot, thumb_shape);
+                    // ...and over the label: the tab's name lies under it.
+                    let over = super::lens::lifted(thumb, held, 0.12);
+                    super::lens::cover(ui, over, over.height() / 2.0, theme, 1.0);
                 }
             });
         // The + chip sits after the scroll area, pinned to the

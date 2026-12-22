@@ -1,14 +1,13 @@
-//! Ink palette rendered INSIDE the left ledge while it is expanded:
-//! tool icons, colour swatches, sizes, clear / done. Undo and redo live
-//! in the top strip. All Lucide
-//! icons and painted swatches — no icon fonts (see `icons.rs`).
-//!
-//! The chips scroll sideways within the width the ledge gives them (see
-//! `toolbar::show_ledge`), so a small board never pushes the palette over
-//! the page dial on the other side of the screen.
+//! The ink card: the pen button sits in the corner and opens a compact
+//! card above it, organised in sections (draw, shapes, colour, size) with
+//! Done at hand. Undo and redo live in the top pill. All Lucide icons and
+//! painted swatches, no icon fonts (see `icons.rs`).
 
-use egui::{pos2, vec2, Align, Color32, Id, Layout, Order, Rect, Sense, Stroke, Ui, UiBuilder};
+use egui::{
+    pos2, vec2, Align2, Color32, FontId, Id, Order, Rect, RichText, Sense, Stroke, Ui, UiBuilder,
+};
 
+use crate::ui::font as uifont;
 use crate::ui::icons::{self, Icon};
 use crate::ui::ink::{InkStyle, Tool, PALETTE};
 use crate::ui::theme::{luminance, Theme, LEDGE_BUTTON, TOUCH_TARGET};
@@ -78,161 +77,170 @@ fn tool_icon(t: Tool) -> Icon {
     }
 }
 
-/// Draw the ink palette chips, scrolling horizontally inside `max_w`.
-/// Tool/colour/size picks apply to `style` immediately; clear / done are
-/// reported back for the app to act on. `surface` picks the tool list:
-/// a whiteboard has no text layer, so its palette leaves out the snap
+/// Width of the card's content: six chips a row.
+const CARD_W: f32 = 6.0 * CHIP + 5.0 * CHIP_GAP;
+const CHIP: f32 = TOUCH_TARGET * 0.8;
+const CHIP_GAP: f32 = 6.0;
+
+/// The card's content. Tool, colour and size picks apply to `style` at
+/// once; clear is reported back for the app to act on. `surface` picks the
+/// tool list: a whiteboard has no text layer, so it leaves out the snap
 /// highlighter (which only marks text rows).
 pub fn chips(
     ui: &mut Ui,
     theme: &Theme,
     style: &mut InkStyle,
-    max_w: f32,
+    _room: f32,
     surface: Surface,
 ) -> Option<InkBarAction> {
-    let mut action = None;
-    // Pan sideways instead of clipping, same trick as the old full-width bar.
-    let out = egui::ScrollArea::horizontal()
-        .id_salt("ink-chips")
-        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-        .auto_shrink([false, true])
-        .max_width(max_w)
-        .show(ui, |ui| {
-            ui.horizontal_centered(|ui| {
-                ui.add_space(4.0);
-                chip_body(ui, theme, style, surface, &mut action);
-                ui.add_space(4.0);
-            });
-        });
-    // The ledge sizes itself to this next frame: no empty stretch of bar.
-    let natural = out.content_size.x;
-    ui.ctx()
-        .data_mut(|d| d.insert_temp(natural_id(false), natural));
-    action
+    card_body(ui, theme, style, surface)
 }
 
-/// The same palette stacked top to bottom, scrolling vertically inside
-/// `max_h` — the phone layout, where a tall thin bar beats a wide one.
+/// Same as [`chips`]; the card has one layout on every screen.
 pub fn chips_column(
     ui: &mut Ui,
     theme: &Theme,
     style: &mut InkStyle,
-    max_h: f32,
+    _room: f32,
     surface: Surface,
 ) -> Option<InkBarAction> {
-    let mut action = None;
-    let out = egui::ScrollArea::vertical()
-        .id_salt("ink-chips-column")
-        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-        .max_height(max_h)
-        .show(ui, |ui| {
-            ui.vertical_centered(|ui| {
-                ui.add_space(4.0);
-                chip_body(ui, theme, style, surface, &mut action);
-                ui.add_space(4.0);
-            });
-        });
-    let natural = out.content_size.y;
-    ui.ctx()
-        .data_mut(|d| d.insert_temp(natural_id(true), natural));
-    action
+    card_body(ui, theme, style, surface)
 }
 
-/// Every chip, in order, in whatever layout `ui` is (row or column).
-fn chip_body(
+fn section(ui: &mut Ui, theme: &Theme, title: &str) {
+    ui.add_space(4.0);
+    ui.label(
+        RichText::new(title)
+            .font(FontId::new(12.0, uifont::semibold()))
+            .color(theme.bar_text_muted),
+    );
+}
+
+/// A wrapped grid of chips.
+fn grid(ui: &mut Ui, chips: impl FnOnce(&mut Ui)) {
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(CHIP_GAP, CHIP_GAP);
+        chips(ui);
+    });
+}
+
+fn card_body(
     ui: &mut Ui,
     theme: &Theme,
     style: &mut InkStyle,
     surface: Surface,
-    action: &mut Option<InkBarAction>,
-) {
-    let tools = match surface {
-        Surface::Document => vec![
-            Tool::Pen,
-            Tool::Marker,
-            Tool::Highlighter,
-            Tool::SnapHighlighter,
-        ],
-        Surface::Board => vec![Tool::Pen, Tool::Marker, Tool::Highlighter],
-    };
-    let mut list = tools;
-    list.extend([
-        Tool::Line,
-        Tool::Arrow,
-        Tool::Rectangle,
-        Tool::Circle,
-        Tool::Triangle,
-        Tool::Diamond,
-        Tool::Star,
-        Tool::Heart,
-        Tool::Cloud,
-        Tool::Eraser,
-    ]);
-    for t in list {
-        if icon_chip(ui, theme, tool_icon(t), t.label(), style.tool == t) {
-            style.select(t);
-        }
+) -> Option<InkBarAction> {
+    let mut action = None;
+    ui.spacing_mut().item_spacing.y = 4.0;
+
+    section(ui, theme, "Draw");
+    let mut draw = vec![Tool::Pen, Tool::Marker, Tool::Highlighter];
+    if surface == Surface::Document {
+        draw.push(Tool::SnapHighlighter);
     }
-    ui.separator();
-    // Connect: shapes snap onto each other's anchor dots.
-    if icon_chip(
-        ui,
-        theme,
-        Icon::Snap,
-        "Connect: snap shapes and lines together at their dots",
-        style.snap,
-    ) {
-        style.snap = !style.snap;
-    }
-    ui.separator();
-    if style.tool != Tool::Eraser {
-        for c in PALETTE {
-            if swatch(ui, theme, c, style.color == c) {
-                style.color = c;
+    draw.push(Tool::Eraser);
+    grid(ui, |ui| {
+        for t in draw {
+            if icon_chip(ui, theme, tool_icon(t), t.label(), style.tool == t) {
+                style.select(t);
             }
         }
-        crate::ui::colorpicker::chip(
+    });
+
+    section(ui, theme, "Shapes");
+    grid(ui, |ui| {
+        for t in [
+            Tool::Line,
+            Tool::Arrow,
+            Tool::Rectangle,
+            Tool::Circle,
+            Tool::Triangle,
+            Tool::Diamond,
+            Tool::Star,
+            Tool::Heart,
+            Tool::Cloud,
+        ] {
+            if icon_chip(ui, theme, tool_icon(t), t.label(), style.tool == t) {
+                style.select(t);
+            }
+        }
+        // Connect: shapes snap onto each other's anchor dots.
+        if icon_chip(
             ui,
             theme,
-            "ink",
-            style.color,
-            !PALETTE.contains(&style.color),
-        );
-        ui.separator();
-    }
-    for i in 0..3 {
-        if size_chip(ui, theme, style, i) {
-            style.size = i;
+            Icon::Snap,
+            "Connect: snap shapes and lines together at their dots",
+            style.snap,
+        ) {
+            style.snap = !style.snap;
         }
+    });
+
+    if style.tool != Tool::Eraser {
+        section(ui, theme, "Colour");
+        grid(ui, |ui| {
+            for c in PALETTE {
+                if swatch(ui, theme, c, style.color == c) {
+                    style.color = c;
+                }
+            }
+            crate::ui::colorpicker::chip(
+                ui,
+                theme,
+                "ink",
+                style.color,
+                !PALETTE.contains(&style.color),
+            );
+        });
     }
-    ui.separator();
-    if icon_chip(ui, theme, Icon::Clear, "Clear", false) {
-        *action = Some(InkBarAction::Clear);
-    }
+
+    section(ui, theme, "Size");
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = CHIP_GAP;
+        for i in 0..3 {
+            if size_chip(ui, theme, style, i) {
+                style.size = i;
+            }
+        }
+        ui.add_space((ui.available_width() - CHIP).max(0.0));
+        if icon_chip(ui, theme, Icon::Clear, "Clear", false) {
+            action = Some(InkBarAction::Clear);
+        }
+    });
+    action
 }
 
-/// Where the chips leave their natural length (width for the row layout,
-/// height for the column), so the ledge can fit itself around them.
-fn natural_id(vertical: bool) -> Id {
-    Id::unique(("ink-chips-natural", vertical))
-}
-
-/// The "Done" button that closes the palette and starts drawing.
-/// Kept outside `chips` so the ledge can pin it at the end of the row,
-/// always visible even when the chips are scrolled sideways.
+/// The card's header: its name, and the "Done" button that closes it and
+/// starts drawing.
 pub fn done_button(ui: &mut Ui, theme: &Theme) -> bool {
-    let size = TOUCH_TARGET * 0.9;
-    let r = super::lens::button(
-        ui,
-        theme,
-        Icon::Done,
-        theme.on_accent,
-        theme.accent,
-        size,
-        true,
-    );
-    r.on_hover_text("Done — close the palette and draw")
-        .clicked()
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new("Ink")
+                .font(FontId::new(17.0, uifont::semibold()))
+                .color(theme.bar_text),
+        );
+        ui.add_space((ui.available_width() - 76.0).max(0.0));
+        let (rect, resp) = ui.allocate_exact_size(vec2(72.0, 32.0), Sense::click());
+        super::lens::highlight(
+            ui,
+            &resp,
+            rect,
+            16.0,
+            theme,
+            Some(super::lens::prominent(theme)),
+        );
+        ui.painter().text(
+            rect.center(),
+            Align2::CENTER_CENTER,
+            "Done",
+            FontId::new(14.0, uifont::semibold()),
+            theme.on_accent,
+        );
+        super::lens::cover_for(ui, &resp, rect, 16.0, theme, true);
+        resp.on_hover_text("Done — close the palette and draw")
+            .clicked()
+    })
+    .inner
 }
 
 fn icon_chip(ui: &mut Ui, theme: &Theme, icon: Icon, tooltip: &str, selected: bool) -> bool {
@@ -253,6 +261,7 @@ fn icon_chip(ui: &mut Ui, theme: &Theme, icon: Icon, tooltip: &str, selected: bo
         TOUCH_TARGET * 0.8 * 0.30,
         theme.bar_text,
     );
+    super::lens::cover_for(ui, &resp, rect, 12.0, theme, selected);
     resp.on_hover_text(tooltip).clicked()
 }
 
@@ -271,6 +280,14 @@ fn swatch(ui: &mut Ui, theme: &Theme, color: Color32, selected: bool) -> bool {
     let p = ui.painter();
     p.circle_filled(rect.center(), 11.0, color);
     p.circle_stroke(rect.center(), 11.0, Stroke::new(1.0, theme.hairline));
+    super::lens::cover_for(
+        ui,
+        &resp,
+        rect.shrink(1.0),
+        rect.width() / 2.0,
+        theme,
+        selected,
+    );
     resp.clicked()
 }
 
@@ -294,6 +311,7 @@ fn size_chip(ui: &mut Ui, theme: &Theme, style: &InkStyle, i: usize) -> bool {
         style.color
     };
     p.circle_filled(rect.center(), radius, dot);
+    super::lens::cover_for(ui, &resp, rect, 12.0, theme, selected);
     resp.clicked()
 }
 
@@ -331,132 +349,46 @@ pub struct Ledge<'a> {
     pub max_len: f32,
 }
 
-/// Space the drawer needs around its chips (two separators, Done, gaps):
-/// only a first guess, the real figure is measured after the first frame.
-const ROW_EXTRAS: f32 = 120.0;
-const COLUMN_EXTRAS: f32 = 96.0;
-
-fn paint_shell(ui: &Ui, theme: &Theme, bar: Rect) {
-    let radius = egui::CornerRadius::same(22);
-    let p = ui.painter();
-    let _ = radius;
-    // The ledge is a capsule of liquid glass; the material carries its
-    // own shadow and rim.
-    butterglass::paint_glass(ui, bar, &super::chrome(theme).capsule());
-    p.rect_stroke(
-        bar,
-        radius,
-        Stroke::new(1.0, theme.hairline),
-        egui::StrokeKind::Inside,
-    );
-}
-
-/// The wide layout: the pen, then the palette growing out to the right.
-/// `body` is called once for the pen and once for the drawer (with the width
-/// the chips may use). Returns the bar's rectangle, or nothing when hidden.
+/// The wide layout. The card is the same on every screen; see [`ledge`].
 pub fn ledge_row(
     ctx: &egui::Context,
     theme: &Theme,
     l: Ledge<'_>,
-    mut body: impl FnMut(&mut Ui, Part, f32),
+    body: impl FnMut(&mut Ui, Part, f32),
 ) -> Rect {
-    let (pad_x, pad_y, gap) = (10.0, 8.0, 8.0);
-    let pen = LEDGE_BUTTON;
-    let bar_h = pen + 2.0 * pad_y;
-    let collapsed = 2.0 * pad_x + pen;
-
-    let size_id = Id::unique(("ink-ledge-extent", l.name, false));
-    let chips_max = (l.max_len - collapsed - gap - ROW_EXTRAS).max(56.0);
-    let natural: Option<f32> = ctx.data(|d| d.get_temp(natural_id(false)));
-    let chips_w = natural.map_or(chips_max, |n| n.min(chips_max)).max(56.0);
-    let content_w: f32 = ctx
-        .data(|d| d.get_temp(size_id))
-        .unwrap_or(chips_w + ROW_EXTRAS);
-    let full = (collapsed + gap + content_w).min(l.max_len.max(collapsed));
-
-    let open = l.open.clamp(0.0, 1.0);
-    let width = collapsed + (full - collapsed) * open;
-    let slide = (1.0 - l.presence) * 70.0;
-    let bar = Rect::from_min_size(
-        pos2(l.anchor.x, l.anchor.y - bar_h + slide),
-        vec2(width, bar_h),
-    );
-
-    egui::Area::new(Id::unique(("ink-ledge", l.name, false)))
-        .order(Order::Foreground)
-        .fixed_pos(bar.min)
-        .constrain(false)
-        .interactable(l.presence > 0.002)
-        .show(ctx, |ui| {
-            ui.set_opacity(l.presence.clamp(0.0, 1.0));
-            ui.allocate_rect(bar, Sense::hover());
-            paint_shell(ui, theme, bar);
-
-            let pen_rect = Rect::from_min_size(
-                pos2(bar.left() + pad_x, bar.bottom() - pad_y - pen),
-                vec2(pen, pen),
-            );
-            let mut pen_ui = ui.new_child(UiBuilder::new().max_rect(pen_rect));
-            body(&mut pen_ui, Part::Pen, chips_w);
-
-            if open > 0.002 {
-                let rect = Rect::from_min_size(
-                    pos2(bar.left() + pad_x + pen + gap, bar.top() + pad_y),
-                    vec2(content_w, pen),
-                );
-                let mut drawer = ui.new_child(
-                    UiBuilder::new()
-                        .max_rect(rect)
-                        .layout(Layout::left_to_right(Align::Center)),
-                );
-                let visible =
-                    Rect::from_min_max(bar.min, pos2(bar.right() - pad_x * open, bar.bottom()));
-                drawer.set_clip_rect(visible.intersect(ui.clip_rect()));
-                drawer.spacing_mut().item_spacing.x = 4.0;
-                body(&mut drawer, Part::Drawer, chips_w);
-                let used = drawer.min_rect().width();
-                ctx.data_mut(|d| d.insert_temp(size_id, used));
-            }
-        });
-
-    if l.presence > 0.002 {
-        bar
-    } else {
-        Rect::NOTHING
-    }
+    ledge(ctx, theme, l, body)
 }
 
-/// The phone layout: the pen at the bottom, the palette standing up above it.
-/// Same contract as [`ledge_row`], with heights instead of widths.
+/// The phone layout; see [`ledge`].
 pub fn ledge_column(
+    ctx: &egui::Context,
+    theme: &Theme,
+    l: Ledge<'_>,
+    body: impl FnMut(&mut Ui, Part, f32),
+) -> Rect {
+    ledge(ctx, theme, l, body)
+}
+
+/// The pen button on its own glass disc in the corner, and the ink card that
+/// grows out of it while the palette is open. `body` is called once for the
+/// pen and once for the card. Returns what the two cover, so a touch there
+/// never draws, or nothing when hidden.
+fn ledge(
     ctx: &egui::Context,
     theme: &Theme,
     l: Ledge<'_>,
     mut body: impl FnMut(&mut Ui, Part, f32),
 ) -> Rect {
-    let (pad_x, pad_y, gap) = (8.0, 10.0, 6.0);
+    let pad = 8.0;
     let pen = LEDGE_BUTTON;
-    let bar_w = 2.0 * pad_x + pen;
-    let collapsed = 2.0 * pad_y + pen;
-
-    let size_id = Id::unique(("ink-ledge-extent", l.name, true));
-    let chips_max = (l.max_len - collapsed - gap - COLUMN_EXTRAS).max(56.0);
-    let natural: Option<f32> = ctx.data(|d| d.get_temp(natural_id(true)));
-    let chips_h = natural.map_or(chips_max, |n| n.min(chips_max)).max(56.0);
-    let content_h: f32 = ctx
-        .data(|d| d.get_temp(size_id))
-        .unwrap_or(chips_h + COLUMN_EXTRAS);
-    let full = (collapsed + gap + content_h).min(l.max_len.max(collapsed));
-
-    let open = l.open.clamp(0.0, 1.0);
-    let height = collapsed + (full - collapsed) * open;
+    let side = pen + 2.0 * pad;
     let slide = (1.0 - l.presence) * 70.0;
-    let bar = Rect::from_min_max(
-        pos2(l.anchor.x, l.anchor.y + slide - height),
-        pos2(l.anchor.x + bar_w, l.anchor.y + slide),
+    let bar = Rect::from_min_size(
+        pos2(l.anchor.x, l.anchor.y - side + slide),
+        vec2(side, side),
     );
 
-    egui::Area::new(Id::unique(("ink-ledge", l.name, true)))
+    egui::Area::new(Id::unique(("ink-ledge", l.name)))
         .order(Order::Foreground)
         .fixed_pos(bar.min)
         .constrain(false)
@@ -464,39 +396,45 @@ pub fn ledge_column(
         .show(ctx, |ui| {
             ui.set_opacity(l.presence.clamp(0.0, 1.0));
             ui.allocate_rect(bar, Sense::hover());
-            paint_shell(ui, theme, bar);
-
-            let pen_rect = Rect::from_min_size(
-                pos2(bar.left() + pad_x, bar.bottom() - pad_y - pen),
-                vec2(pen, pen),
-            );
+            butterglass::paint_glass(ui, bar, &super::chrome(theme).capsule());
+            let pen_rect = bar.shrink(pad);
             let mut pen_ui = ui.new_child(UiBuilder::new().max_rect(pen_rect));
-            body(&mut pen_ui, Part::Pen, chips_h);
-
-            if open > 0.002 {
-                let bottom = pen_rect.top() - gap;
-                let rect = Rect::from_min_max(
-                    pos2(bar.left() + pad_x, bottom - content_h),
-                    pos2(bar.left() + pad_x + pen, bottom),
-                );
-                let mut drawer = ui.new_child(
-                    UiBuilder::new()
-                        .max_rect(rect)
-                        .layout(Layout::top_down(Align::Center)),
-                );
-                let visible =
-                    Rect::from_min_max(pos2(bar.left(), bar.top() + pad_y * open), bar.max);
-                drawer.set_clip_rect(visible.intersect(ui.clip_rect()));
-                drawer.spacing_mut().item_spacing.y = 4.0;
-                body(&mut drawer, Part::Drawer, chips_h);
-                let used = drawer.min_rect().height();
-                ctx.data_mut(|d| d.insert_temp(size_id, used));
-            }
+            body(&mut pen_ui, Part::Pen, 0.0);
         });
 
-    if l.presence > 0.002 {
-        bar
-    } else {
-        Rect::NOTHING
+    if l.presence <= 0.002 {
+        return Rect::NOTHING;
     }
+    let open = l.open.clamp(0.0, 1.0);
+    if open <= 0.002 {
+        return bar;
+    }
+    let screen = ctx.input(|i| i.content_rect());
+    let bottom = bar.top() - 8.0;
+    // Stop under the top pill; past that the card scrolls.
+    let max_h = (bottom - screen.top() - 76.0).min(l.max_len).max(160.0);
+    let card = egui::Area::new(Id::unique(("ink-card", l.name)))
+        .order(Order::Foreground)
+        .pivot(Align2::LEFT_BOTTOM)
+        .fixed_pos(pos2(bar.left(), bottom))
+        .constrain(true)
+        .show(ctx, |ui| {
+            ui.set_opacity(l.presence.clamp(0.0, 1.0));
+            butterglass::Glass::new(super::sheet(theme).with_corner_radius(24.0))
+                .morph_from(bar, super::ease_out_back(open))
+                .inner_margin(egui::Margin::same(14))
+                .show(ui, |ui| {
+                    // The contents arrive once the glass has mostly grown.
+                    let fade = ((open - 0.4) / 0.5).clamp(0.0, 1.0);
+                    ui.multiply_opacity(fade);
+                    ui.set_width(CARD_W);
+                    egui::ScrollArea::vertical()
+                        .id_salt("ink-card-scroll")
+                        .max_height(max_h - 28.0)
+                        .auto_shrink([false, true])
+                        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                        .show(ui, |ui| body(ui, Part::Drawer, 0.0));
+                });
+        });
+    bar.union(card.response.rect)
 }

@@ -325,6 +325,9 @@ fn zoom_readout(
         color,
     );
     p.galley(rect.center() - galley.size() / 2.0, galley, color);
+    if enabled {
+        super::lens::cover_for(ui, &resp, rect, BTN / 2.0, theme, open);
+    }
     resp
 }
 
@@ -343,6 +346,7 @@ fn more_button(ui: &mut Ui, theme: &Theme, open: bool) -> egui::Response {
     for dx in [-7.0, 0.0, 7.0] {
         p.circle_filled(rect.center() + vec2(dx, 0.0), 2.2, theme.bar_text);
     }
+    super::lens::cover_for(ui, &resp, rect, BTN / 2.0, theme, open);
     resp
 }
 
@@ -380,6 +384,9 @@ fn menu_row(ui: &mut Ui, theme: &Theme, icon: Icon, label: &str, enabled: bool) 
         galley,
         color,
     );
+    if enabled {
+        super::lens::cover_for(ui, &resp, rect, 14.0, theme, false);
+    }
     resp
 }
 
