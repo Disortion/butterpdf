@@ -65,6 +65,10 @@ pub struct GlassStyle {
     /// 0..=1: how far the glass has materialized. Glass appears by gaining
     /// its lensing rather than by fading; animate this from 0 to 1.
     pub appear: f32,
+    /// Surface light only (rim, sheen, a faint tint): no backdrop, so what
+    /// was painted before stays visible underneath. For a lens laid *over*
+    /// a label or icon.
+    pub overlay: bool,
     /// Light-on-dark scheme: labels on it are light, hover fills are white.
     pub dark_scheme: bool,
     /// Whether the material gets thicker with size ([`Self::for_size`]).
@@ -107,6 +111,7 @@ impl GlassStyle {
             shadow_spread: 0.0,
             dim: 0.0,
             appear: 1.0,
+            overlay: false,
             dark_scheme: false,
             size_adaptive: true,
         }

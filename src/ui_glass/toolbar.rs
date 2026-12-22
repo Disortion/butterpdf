@@ -34,12 +34,6 @@ pub use crate::ui::toolbar::{
     page_index_from_input, LedgeInk, LedgeView, ToolbarAction, ToolbarCtx, ToolbarState, TopState,
 };
 
-fn sep(ui: &mut egui::Ui) {
-    ui.add_space(2.0);
-    ui.separator();
-    ui.add_space(2.0);
-}
-
 /// The left ledge carries the pen: one press expands the palette (tools,
 /// colours, sizes, clear) with a pinned Done; Done closes it and
 /// drawing begins; the press toggles in the other direction too. The pen
@@ -144,13 +138,11 @@ fn ink_ledge_row(
             }
         }
         inkbar::Part::Drawer => {
-            sep(ui);
-            if let Some(a) = inkbar::chips(ui, theme, ink.style, room, inkbar::Surface::Document) {
-                *ink.action = Some(a);
-            }
-            sep(ui);
             if inkbar::done_button(ui, theme) {
                 *ink.action = Some(InkBarAction::Done);
+            }
+            if let Some(a) = inkbar::chips(ui, theme, ink.style, room, inkbar::Surface::Document) {
+                *ink.action = Some(a);
             }
         }
     })
@@ -189,7 +181,6 @@ fn ink_ledge_column(
             {
                 *ink.action = Some(a);
             }
-            ui.separator();
         }
     })
 }

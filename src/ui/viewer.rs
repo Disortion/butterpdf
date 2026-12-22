@@ -351,6 +351,10 @@ pub struct Viewer {
     last_erase: Option<Pos2>,
     /// Horizontal pan in screen px (only non-zero when wider than the view).
     scroll_x: f32,
+    /// Scroll position and zoom the last on-screen pass painted with. The
+    /// glass backdrop paints exactly this view, not the one input has since
+    /// moved to, or newly panned-in areas with no tiles yet show as white.
+    painted_view: Option<(f32, f32, f32)>,
     canvas_w: f32,
     canvas_h: f32,
     textures: TextureCache,
@@ -410,6 +414,7 @@ impl Viewer {
             live: None,
             last_erase: None,
             scroll_x: 0.0,
+            painted_view: None,
             canvas_w: 0.0,
             canvas_h: 0.0,
             textures: HashMap::new(),
@@ -912,6 +917,13 @@ impl Viewer {
             self.cache.begin_frame();
         }
 
+        let current_view = (self.scroll_top, self.scroll_x, self.zoom_display);
+        if !twin {
+            self.painted_view = Some(current_view);
+        } else if let Some((top, x, zoom)) = self.painted_view {
+            (self.scroll_top, self.scroll_x, self.zoom_display) = (top, x, zoom);
+        }
+
         // ---- Paint visible pages ----
         let view_h_doc = canvas.height() / self.zoom_display;
         let scroll_direction = self
@@ -1339,6 +1351,7 @@ impl Viewer {
         // ---- Interaction ----
         let response = ui.allocate_rect(canvas, Sense::click_and_drag());
         if twin {
+            (self.scroll_top, self.scroll_x, self.zoom_display) = current_view;
             return;
         }
         let time = ui.input(|i| i.time);

@@ -436,7 +436,12 @@ impl GlassCallback {
                 self.illum.amount,
                 s.appear,
             ],
-            extra: [s.dim, self.illum.radius * ppp, s.magnify, 0.0],
+            extra: [
+                s.dim,
+                self.illum.radius * ppp,
+                s.magnify,
+                f32::from(s.overlay),
+            ],
             fx5: [s.sheen, s.specular, ppp, 0.0],
         }
     }

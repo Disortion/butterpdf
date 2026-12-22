@@ -27,7 +27,7 @@ struct Uniforms {
     fx3: vec4<f32>,    // shadow offset, shadow spread, painter opacity, srgb out
     fx4: vec4<f32>,    // light dir x, y, max lod, backdrop scale
     glow: vec4<f32>,   // touch x, y, glow amount, appear (0 = not yet, 1 = there)
-    extra: vec4<f32>,  // dim, glow radius, magnify, 0
+    extra: vec4<f32>,  // dim, glow radius, magnify, overlay
     fx5: vec4<f32>,    // sheen, rim strength, rim ring width px, 0
 };
 
@@ -149,6 +149,36 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
 
     if (mask <= 0.0 && shadow <= 0.0) {
         discard;
+    }
+
+    // A lens laid over content: only the light on its surface.
+    if (u.extra.w > 0.5) {
+        let depth_o = max(-d, 0.0);
+        let q_o = (p - u.rect.xy) / max(u.rect.zw - u.rect.xy, vec2<f32>(1.0));
+        let s_o = clamp((q_o.x + q_o.y) * 0.5, 0.0, 1.0);
+        let rim_o = select(mix(0.9, 0.16, s_o / 0.45), mix(0.16, 0.55, (s_o - 0.45) / 0.55), s_o > 0.45);
+        let w_o = max(u.fx5.z, 1.0);
+        let ring_o = 1.0 - smoothstep(w_o * 0.4, w_o * 1.1, abs(d + w_o * 0.5));
+        let h_o = q_o.y;
+        let sg = select(mix(1.0, 0.2, h_o / 0.34), mix(0.2, 0.0, (h_o - 0.34) / 0.28), h_o > 0.34);
+        let sheen_o = clamp(u.fx5.x * select(sg, 0.0, h_o > 0.62), 0.0, 1.0);
+        var a = u.tint.a;
+        var c = u.tint.rgb * a;
+        // the thick edge shades what is under it a little
+        let shade = 0.12 * pow(clamp(1.0 - depth_o / edge_w, 0.0, 1.0), 3.0);
+        c = c * (1.0 - shade);
+        a = a + shade * (1.0 - a);
+        let ra = clamp(rim_o * ring_o * u.fx5.y, 0.0, 1.0);
+        c = c * (1.0 - ra) + vec3<f32>(ra);
+        a = a + ra * (1.0 - a);
+        c = c * (1.0 - sheen_o) + vec3<f32>(sheen_o);
+        a = a + sheen_o * (1.0 - a);
+        var straight = c / max(a, 1e-4);
+        if (u.fx3.w > 0.5) {
+            straight = srgb_to_linear(straight);
+        }
+        let m_o = mask * body;
+        return vec4<f32>(straight * a * m_o, a * m_o) * u.fx3.z;
     }
 
     let nrm = shape_normal(p - center, half, r, n);
