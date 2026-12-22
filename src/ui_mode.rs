@@ -109,15 +109,14 @@ pub fn switch_to(mode: UiMode, files: &[PathBuf]) -> bool {
     started
 }
 
-/// On Android both interfaces share this process: remember the choice and
-/// bring up a new activity running the other interface. The caller then
-/// ends its own loop and its activity finishes under the new one. The
-/// choice is saved even when the activity could not be started, so the
-/// next launch lands in the picked interface either way.
+/// On Android both interfaces live in one library, and the windowing layer
+/// can only build its event loop once per process: remember the choice and
+/// ask for a restart. The caller then ends its own loop, and the app comes
+/// back up in a fresh process running the other interface.
 #[cfg(target_os = "android")]
 pub fn switch_to(mode: UiMode, _files: &[PathBuf]) -> bool {
     save(mode);
-    crate::platform_android::restart_activity();
+    crate::platform_android::request_restart();
     true
 }
 

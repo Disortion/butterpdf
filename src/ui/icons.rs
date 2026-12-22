@@ -137,6 +137,15 @@ fn button_rounded(
 
 /// Paint `icon` centred on `c`; `s` is the half-extent in pixels.
 pub fn paint(ui: &Ui, icon: Icon, c: Pos2, s: f32, col: Color32) {
+    // On a big screen (a tablet, a desktop touch screen) icons sized for a
+    // phone look heavy: draw the glyph smaller. The touch targets around
+    // them keep their size.
+    let screen = ui.ctx().input(|i| i.content_rect());
+    let s = if screen.width().min(screen.height()) >= 600.0 {
+        s * 0.8
+    } else {
+        s
+    };
     // Lucide draws with 2px strokes in a 24px box; keep that ratio so
     // small icons stay legible, floors prevent hairline collapse.
     let width = (s * 2.0 * 2.0 / 24.0).clamp(1.5, 8.0);
