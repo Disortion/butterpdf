@@ -120,6 +120,7 @@ fn android_main(app: android_activity::AndroidApp) {
                 }),
             ) {
                 Ok(()) => {
+                    restart_if_requested();
                     if let Some(activities) = APP.get() {
                         activities
                             .lock()
@@ -149,6 +150,7 @@ fn android_main(app: android_activity::AndroidApp) {
     ) {
         log::error!("eframe::run_native failed: {err}");
     }
+    restart_if_requested();
     if let Some(activities) = APP.get() {
         activities
             .lock()
@@ -690,6 +692,34 @@ fn launch_extra(app: &android_activity::AndroidApp) -> Option<String> {
     )
     .ok()
     .flatten()
+}
+
+static RESTART_REQUESTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Restart the app once the running interface has shut down (`android_main`
+/// does it after its loop returns, so settings are saved first). Should the
+/// loop not return, a fallback does it a little later anyway.
+pub fn request_restart() {
+    RESTART_REQUESTED.store(true, std::sync::atomic::Ordering::SeqCst);
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_millis(2500));
+        restart_if_requested();
+    });
+}
+
+/// Ask Android to launch the app again and end this process, so the launch
+/// starts clean. A second event loop in the same process cannot be built:
+/// staying alive left a dead app until it was force-stopped.
+fn restart_if_requested() {
+    if !RESTART_REQUESTED.swap(false, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    restart_activity();
+    unsafe extern "C" {
+        fn _exit(status: std::ffi::c_int) -> !;
+    }
+    // `_exit`, not `exit`: no atexit handlers running under live threads.
+    unsafe { _exit(0) }
 }
 
 /// Bring up a fresh activity of this app — the launcher intent — so the

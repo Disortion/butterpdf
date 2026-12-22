@@ -63,7 +63,7 @@ pub fn show(
     let height = (screen.height() - 24.0).max(200.0);
     let margin = 18.0;
     let appear = super::materialize(ctx, "settings");
-    egui::Area::new(egui::Id::unique("settings-page"))
+    let sheet = egui::Area::new(egui::Id::unique("settings-page"))
         .order(Order::Foreground)
         .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
         .show(ctx, |ui| {
@@ -85,6 +85,10 @@ pub fn show(
                         });
                 });
         });
+    // The scrim and the sheet are two areas of one order, and egui raises
+    // whichever was last pressed: after closing by a click outside, the
+    // scrim would sit above the sheet next time and swallow every click.
+    ctx.move_to_top(sheet.response.layer_id);
     picked
 }
 
