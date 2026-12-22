@@ -159,10 +159,10 @@ impl GlassStyle {
         // their contrast over bright content.
         Self {
             corner_radius: 28.0,
-            blur: 12.0,
-            refraction: 12.0,
+            blur: 8.0,
+            refraction: 15.0,
             chromatic: 0.04,
-            tint: Color32::from_rgba_unmultiplied_const(252, 252, 254, 158),
+            tint: Color32::from_rgba_unmultiplied_const(252, 252, 254, 122),
             saturation: 1.4,
             specular: 0.8,
             sheen: 0.22,
@@ -177,7 +177,7 @@ impl GlassStyle {
     /// [`Self::panel`], dark scheme.
     pub const fn panel_dark() -> Self {
         Self {
-            tint: Color32::from_rgba_unmultiplied_const(38, 38, 43, 162),
+            tint: Color32::from_rgba_unmultiplied_const(38, 38, 43, 128),
             specular: 0.22,
             sheen: 0.12,
             shadow: 0.55,

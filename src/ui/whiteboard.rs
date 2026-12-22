@@ -589,44 +589,20 @@ impl Whiteboard {
     ) -> Vec<Rect> {
         let mobile = canvas.width() < 480.0;
         let margin = if mobile { 8.0 } else { 16.0 };
-        let btn = if mobile { 44.0 } else { LEDGE_BUTTON };
+        // Small enough that the dock sits beside the pen on a phone.
+        let btn = if mobile { 38.0 } else { LEDGE_BUTTON };
+        let dial_w = if mobile { 52.0 } else { 88.0 };
         let mut floating = Vec::new();
-        // The rect the colour row hangs above (and that a press must not
-        // count as "outside" for).
-        let anchor_rect: Rect;
-
+        if hidden {
+            self.color_open = false;
+        }
+        // Ink: the pen in the left corner, its card above it.
         if mobile {
-            let nav_t = motion::slide_in(ctx, "board-ledge", 0.0);
-            let ink_t = motion::present(ctx, "board-ink", !hidden);
-            let reveal = motion::reveal(ctx, "board-palette", self.style.palette_open());
-            if reveal < 0.01 || hidden {
-                self.color_open = false;
-            }
-            let bottom = canvas.bottom() - margin;
-            // Board travel: on the left and always there — only the ink
-            // steps aside on a tap.
-            let nav_anchor = Pos2::new(canvas.left() + margin, bottom + (1.0 - nav_t) * 70.0);
-            let nav = egui::Area::new(egui::Id::unique("butterpdf-board-ledge-nav"))
-                .order(egui::Order::Foreground)
-                .pivot(egui::Align2::LEFT_BOTTOM)
-                .fixed_pos(nav_anchor)
-                .show(ctx, |ui| {
-                    ui.set_opacity(nav_t.clamp(0.0, 1.0));
-                    ledge_shell(ui, theme, egui::Margin::symmetric(8, 10), 22.0, |ui| {
-                        ui.vertical(|ui| {
-                            ui.spacing_mut().item_spacing.y = 4.0;
-                            let full = reveal >= 0.5 && !hidden;
-                            self.nav_row(ui, theme, btn, 76.0, full, true);
-                        });
-                    });
-                });
-            anchor_rect = nav.response.rect;
-            floating.push(anchor_rect);
-
             // Ink: the pen with its palette standing up beside the boards.
+            let ink_t = motion::present(ctx, "board-ink", !hidden);
             let spec = inkbar::Ledge {
                 name: "board",
-                anchor: Pos2::new(anchor_rect.right() + 6.0, bottom),
+                anchor: Pos2::new(canvas.left() + margin, canvas.bottom() - margin),
                 presence: ink_t,
                 open: motion::drawer(ctx, "board-drawer", self.style.palette_open()),
                 max_len: canvas.height() - 2.0 * margin,
@@ -706,52 +682,64 @@ impl Whiteboard {
                     }
                 }
             });
-
-            // -- Right ledge: travel between boards, recolour, add --
-            let right_anchor = Pos2::new(canvas.right() - margin, canvas.bottom() - margin);
-            let nav_t = motion::slide_in(ctx, "board-ledge-nav", -0.3);
-            let nav = egui::Area::new(egui::Id::unique("butterpdf-board-ledge-nav"))
-                .order(egui::Order::Foreground)
-                .pivot(egui::Align2::RIGHT_BOTTOM)
-                .fixed_pos(right_anchor + egui::vec2(0.0, (1.0 - nav_t) * 70.0))
-                .show(ctx, |ui| {
-                    ui.set_opacity(nav_t.clamp(0.0, 1.0));
-                    ledge_shell(ui, theme, egui::Margin::symmetric(10, 8), 22.0, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 4.0;
-                            self.nav_row(ui, theme, btn, 96.0, true, false);
-                        });
-                    });
-                });
             floating.push(left_rect);
-            floating.push(nav.response.rect);
-            anchor_rect = nav.response.rect;
         }
 
-        // The colour row, floating above the ledge while the palette
-        // chip has it open (and a press anywhere else closes it, like
-        // the page keypad).
-        if self.color_open {
+        // The boards' dock in the right corner: travel, the counter, the
+        // board colour, delete and new, in one capsule.
+        let nav_t = motion::slide_in(ctx, "board-dock", 0.0);
+        let dock_at = Pos2::new(
+            canvas.right() - margin,
+            canvas.bottom() - margin + (1.0 - nav_t) * 70.0,
+        );
+        let nav = egui::Area::new(egui::Id::unique("butterpdf-board-ledge-nav"))
+            .order(egui::Order::Foreground)
+            .pivot(egui::Align2::RIGHT_BOTTOM)
+            .fixed_pos(dock_at)
+            .show(ctx, |ui| {
+                ui.set_opacity(nav_t.clamp(0.0, 1.0));
+                ledge_shell(ui, theme, egui::Margin::symmetric(8, 8), 28.0, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 2.0;
+                        self.nav_row(ui, theme, btn, dial_w, true, false);
+                    });
+                });
+            });
+        let anchor_rect = nav.response.rect;
+        floating.push(anchor_rect);
+
+        // The board-colour popover, springing out of the dock while the
+        // palette button has it open (a press anywhere else closes it).
+        #[cfg(feature = "glass")]
+        let pop_t = crate::ui_glass::presence(ctx, "board-colors", self.color_open, 0.28);
+        #[cfg(not(feature = "glass"))]
+        let pop_t = f32::from(self.color_open);
+        if pop_t > 0.0 {
             let nav_rect = anchor_rect;
-            let pop = motion::slide_in(ctx, "board-colors", 0.0);
-            let anchor = Pos2::new(
-                nav_rect.center().x,
-                nav_rect.top() - 10.0 + (1.0 - pop) * 24.0,
-            );
-            let colors = egui::Area::new(egui::Id::unique("butterpdf-board-colors"))
+            let anchor = Pos2::new(nav_rect.right(), nav_rect.top() - 10.0);
+            let id = egui::Id::unique("butterpdf-board-colors");
+            #[cfg(feature = "glass")]
+            crate::ui_glass::pop(ctx, egui::Order::Foreground, id, anchor, pop_t, 0.6);
+            let colors = egui::Area::new(id)
                 .order(egui::Order::Foreground)
-                .pivot(egui::Align2::CENTER_BOTTOM)
+                .pivot(egui::Align2::RIGHT_BOTTOM)
                 .fixed_pos(anchor)
+                .interactable(self.color_open)
                 .show(ctx, |ui| {
-                    ui.set_opacity(pop.clamp(0.0, 1.0));
-                    ledge_shell(ui, theme, egui::Margin::symmetric(10, 8), 22.0, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 4.0;
+                    ui.set_opacity(pop_t.clamp(0.0, 1.0));
+                    ledge_shell(ui, theme, egui::Margin::same(14), 24.0, |ui| {
+                        let side = TOUCH_TARGET * 0.8;
+                        ui.set_width(4.0 * side + 3.0 * 8.0);
+                        ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
+                        ui.label(
+                            egui::RichText::new("Board colour")
+                                .font(egui::FontId::new(14.0, uifont::semibold()))
+                                .color(theme.bar_text),
+                        );
+                        ui.horizontal_wrapped(|ui| {
                             for c in BOARD_COLORS {
-                                let (rect, resp) = ui.allocate_exact_size(
-                                    egui::vec2(TOUCH_TARGET * 0.8, TOUCH_TARGET * 0.8),
-                                    Sense::click(),
-                                );
+                                let (rect, resp) =
+                                    ui.allocate_exact_size(egui::vec2(side, side), Sense::click());
                                 #[cfg(feature = "glass")]
                                 crate::ui_glass::lens::highlight(
                                     ui,

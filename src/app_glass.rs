@@ -334,6 +334,7 @@ pub struct GlassApp {
 /// What the empty screen asked for.
 enum EmptyAction {
     Open,
+    Whiteboard,
     Recent(String),
 }
 
@@ -1079,6 +1080,7 @@ impl GlassApp {
                                 self.tabs
                                     .get(self.active)
                                     .and_then(|t| t.opening.as_deref()),
+                                twin,
                             );
                             if !twin {
                                 empty_action = action;
@@ -1152,6 +1154,7 @@ impl GlassApp {
             }
             match empty_action {
                 Some(EmptyAction::Open) => self.apply_action(ToolbarAction::Open),
+                Some(EmptyAction::Whiteboard) => self.apply_action(ToolbarAction::BoardToggle),
                 Some(EmptyAction::Recent(path)) => self.open_path(std::path::PathBuf::from(path)),
                 None => {}
             }
@@ -1183,6 +1186,13 @@ impl GlassApp {
                     || self.picker.is_open()
                     || self.settings_open
                     || self.search_open;
+                // Changing screen dissolves in.
+                let has_doc = self.viewer().is_some_and(|v| v.doc.is_some());
+                let screen_key = u64::from(self.board_mode)
+                    | u64::from(self.picker.is_open()) << 1
+                    | u64::from(has_doc) << 2
+                    | (self.active as u64) << 3;
+                crate::ui_glass::transition(&ctx, canvas_rect, screen_key, self.theme.canvas_bg);
                 // Content that scrolls under the pill dissolves into the
                 // page colour instead of being cut off at the glass.
                 if on_page && !chrome_hidden {
@@ -1303,7 +1313,8 @@ impl GlassApp {
             }
 
             // The settings page floats over whatever screen is showing.
-            if self.settings_open {
+            let settings_t = crate::ui_glass::presence(&ctx, "settings", self.settings_open, 0.3);
+            if self.settings_open || settings_t > 0.0 {
                 // Its scrim swallows every touch: nothing under it may scroll,
                 // pan or draw (the viewer and the board refuse events here).
                 floating.push(ctx.input(|i| i.content_rect()));
@@ -1314,6 +1325,7 @@ impl GlassApp {
                     self.theme_mode,
                     &mut self.settings.render,
                     &mut self.settings_open,
+                    settings_t,
                 ) {
                     self.apply_theme(mode);
                 }
@@ -1781,28 +1793,37 @@ fn empty_state(
     theme: &Theme,
     recent: &[String],
     opening: Option<&str>,
+    twin: bool,
 ) -> Option<EmptyAction> {
-    let mut action = None;
     let area = ui.max_rect();
-    let column = (area.width() - 32.0).clamp(240.0, 460.0);
-    let column_rect = egui::Rect::from_center_size(
-        area.center(),
-        egui::vec2(column, (area.height() - 32.0).max(200.0)),
+    ambient(ui.painter(), area, theme);
+    // The glass refracts what the off-screen pass draws: the background
+    // only, or every control would show a ghost of itself.
+    if twin {
+        return None;
+    }
+    let mut action = None;
+    let column = (area.width() - 32.0).clamp(240.0, 420.0);
+    let shown = recent.len().min(4);
+    let stack = if opening.is_some() {
+        70.0
+    } else {
+        let recent_h = if shown == 0 {
+            0.0
+        } else {
+            20.0 + 16.0 + 24.0 + shown as f32 * 56.0
+        };
+        84.0 + 18.0 + 46.0 + 24.0 + 24.0 + 52.0 + recent_h
+    };
+    let t = crate::ui_glass::ease_out(crate::ui_glass::opening(ui.ctx(), "start-page", 0.5));
+    let top = area.top() + ((area.height() - stack) * 0.5).max(72.0) + (1.0 - t) * 18.0;
+    let column_rect = egui::Rect::from_min_size(
+        egui::pos2(area.center().x - column / 2.0, top),
+        egui::vec2(column, (area.bottom() - top).max(200.0)),
     );
     ui.scope_builder(egui::UiBuilder::new().max_rect(column_rect), |ui| {
+        ui.set_opacity(t);
         ui.vertical_centered(|ui| {
-            // Keep the stack centered as a whole: the leading spacer is
-            // sized from what's below it, not from the full column.
-            let stack = if opening.is_some() {
-                32.0 + 12.0 + 26.0
-            } else {
-                let mut h = 44.0 + 6.0 + 24.0 + 20.0 + 60.0; // title + hint + gap + button
-                if !recent.is_empty() {
-                    h += 28.0 + 20.0 + 4.0 + recent.len().min(5) as f32 * 52.0;
-                }
-                h
-            };
-            ui.add_space(((column_rect.height() - stack) * 0.5).max(0.0));
             if let Some(name) = opening {
                 ui.add(egui::Spinner::new().size(32.0).color(theme.accent));
                 ui.add_space(12.0);
@@ -1813,65 +1834,165 @@ fn empty_state(
                 );
                 return;
             }
+            // A drop of glass with the app's mark under it.
+            let (badge, _) = ui.allocate_exact_size(egui::vec2(84.0, 84.0), egui::Sense::hover());
+            butterglass::paint_glass(ui, badge, &crate::ui_glass::chrome(theme).capsule());
+            icons::paint(ui, Icon::Open, badge.center(), 24.0, theme.accent);
+            crate::ui_glass::lens::cover(ui, badge, 42.0, theme, 1.0);
+            ui.add_space(18.0);
             ui.label(
-                egui::RichText::new("Open a PDF")
-                    .font(egui::FontId::new(34.0, uifont::semibold()))
+                egui::RichText::new("ButterPDF")
+                    .font(egui::FontId::new(36.0, uifont::semibold()))
                     .color(theme.bar_text),
             );
-            ui.add_space(6.0);
             ui.label(
-                egui::RichText::new("Drop a file on this window, or choose one.")
+                egui::RichText::new("Read, annotate and sketch.")
                     .size(16.0)
                     .color(theme.bar_text_muted),
             );
-            ui.add_space(20.0);
-            if !recent.is_empty() {
-                ui.label(
-                    egui::RichText::new("Recent")
-                        .size(14.0)
-                        .color(theme.bar_text_muted),
-                );
-                ui.add_space(4.0);
-                for path in recent.iter().take(5) {
-                    let p = std::path::Path::new(path);
-                    let (rect, resp) =
-                        ui.allocate_exact_size(egui::vec2(column, 52.0), egui::Sense::click());
-                    let painter = ui.painter_at(rect);
-                    if resp.hovered() {
-                        painter.rect_filled(rect, 12, theme.bar_bg);
-                    }
-                    painter.text(
-                        rect.left_center() + egui::vec2(14.0, -9.0),
-                        egui::Align2::LEFT_CENTER,
-                        file_label(p),
-                        egui::FontId::new(17.0, egui::FontFamily::Proportional),
-                        theme.bar_text,
-                    );
-                    painter.text(
-                        rect.left_center() + egui::vec2(14.0, 11.0),
-                        egui::Align2::LEFT_CENTER,
-                        p.parent()
-                            .map(|d| d.display().to_string())
-                            .unwrap_or_default(),
-                        egui::FontId::new(13.0, egui::FontFamily::Proportional),
-                        theme.bar_text_muted,
-                    );
-                    if resp.clicked() {
-                        action = Some(EmptyAction::Recent(path.clone()));
-                    }
+            ui.add_space(24.0);
+            let wide = egui::vec2((column - 12.0) / 2.0, 52.0);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 12.0;
+                if start_button(ui, theme, wide, Icon::Open, "Open PDF", true) {
+                    action = Some(EmptyAction::Open);
                 }
-                ui.add_space(20.0);
+                if start_button(ui, theme, wide, Icon::Pen, "Whiteboard", false) {
+                    action = Some(EmptyAction::Whiteboard);
+                }
+            });
+            if shown == 0 {
+                return;
             }
-            let open = icons::text_button(ui, Icon::Open, "Open PDF", theme, true);
-            if open
-                .on_hover_text("Pick a PDF from this device (Ctrl+O)")
-                .clicked()
-            {
-                action = Some(EmptyAction::Open);
-            }
+            ui.add_space(20.0);
+            butterglass::Glass::new(crate::ui_glass::sheet(theme).with_corner_radius(24.0))
+                .inner_margin(egui::Margin::same(8))
+                .show(ui, |ui| {
+                    ui.set_width(column - 16.0);
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    ui.add_space(4.0);
+                    ui.label(
+                        egui::RichText::new("   Recent")
+                            .font(egui::FontId::new(13.0, uifont::semibold()))
+                            .color(theme.bar_text_muted),
+                    );
+                    ui.add_space(4.0);
+                    for path in recent.iter().take(shown) {
+                        let p = std::path::Path::new(path);
+                        let (rect, resp) = ui.allocate_exact_size(
+                            egui::vec2(column - 16.0, 56.0),
+                            egui::Sense::click(),
+                        );
+                        crate::ui_glass::lens::highlight(ui, &resp, rect, 16.0, theme, None);
+                        let painter = ui.painter_at(rect);
+                        painter.text(
+                            rect.left_center() + egui::vec2(14.0, -9.0),
+                            egui::Align2::LEFT_CENTER,
+                            file_label(p),
+                            egui::FontId::new(16.0, egui::FontFamily::Proportional),
+                            theme.bar_text,
+                        );
+                        painter.text(
+                            rect.left_center() + egui::vec2(14.0, 11.0),
+                            egui::Align2::LEFT_CENTER,
+                            p.parent()
+                                .map(|d| d.display().to_string())
+                                .unwrap_or_default(),
+                            egui::FontId::new(12.5, egui::FontFamily::Proportional),
+                            theme.bar_text_muted,
+                        );
+                        crate::ui_glass::lens::cover_for(ui, &resp, rect, 16.0, theme, false);
+                        if resp.clicked() {
+                            action = Some(EmptyAction::Recent(path.clone()));
+                        }
+                    }
+                });
         });
     });
     action
+}
+
+/// One of the start page's two glass buttons; `primary` is the tinted one.
+fn start_button(
+    ui: &mut egui::Ui,
+    theme: &Theme,
+    size: egui::Vec2,
+    icon: Icon,
+    label: &str,
+    primary: bool,
+) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+    let tint = if primary {
+        crate::ui_glass::lens::prominent(theme)
+    } else {
+        crate::ui_glass::lens::resting(theme)
+    };
+    crate::ui_glass::lens::highlight(ui, &resp, rect, size.y / 2.0, theme, Some(tint));
+    let color = if primary {
+        theme.on_accent
+    } else {
+        theme.bar_text
+    };
+    let galley = ui.painter().layout_no_wrap(
+        label.to_owned(),
+        egui::FontId::new(16.0, uifont::semibold()),
+        color,
+    );
+    let left = rect.center().x - (galley.size().x + 28.0) / 2.0;
+    icons::paint(
+        ui,
+        icon,
+        egui::pos2(left + 9.0, rect.center().y),
+        9.0,
+        color,
+    );
+    let at = egui::pos2(left + 28.0, rect.center().y - galley.size().y / 2.0);
+    ui.painter().galley(at, galley, color);
+    crate::ui_glass::lens::cover_for(ui, &resp, rect, size.y / 2.0, theme, true);
+    resp.clicked()
+}
+
+/// The start page's ground: soft pools of colour and a few discs, so the
+/// glass over it has something to bend.
+fn ambient(p: &egui::Painter, area: egui::Rect, theme: &Theme) {
+    let dark = theme.mode.is_dark();
+    let reach = area.width().max(area.height());
+    let colors = [
+        egui::Color32::from_rgb(110, 150, 255),
+        egui::Color32::from_rgb(255, 130, 175),
+        egui::Color32::from_rgb(90, 215, 195),
+        egui::Color32::from_rgb(255, 185, 100),
+    ];
+    let at = |x: f32, y: f32| area.min + egui::vec2(area.width() * x, area.height() * y);
+    let pools = [(0.1, 0.15), (0.95, 0.3), (0.15, 0.8), (0.85, 0.85)];
+    for (i, (x, y)) in pools.into_iter().enumerate() {
+        const SIDES: u32 = 40;
+        let centre = at(x, y);
+        let core = colors[i].gamma_multiply(if dark { 0.26 } else { 0.42 });
+        let mut mesh = egui::epaint::Mesh::default();
+        mesh.colored_vertex(centre, core);
+        for k in 0..SIDES {
+            let a = k as f32 / SIDES as f32 * std::f32::consts::TAU;
+            mesh.colored_vertex(
+                centre + reach * 0.42 * egui::vec2(a.cos(), a.sin()),
+                egui::Color32::TRANSPARENT,
+            );
+        }
+        for k in 0..SIDES {
+            mesh.add_triangle(0, 1 + k, 1 + (k + 1) % SIDES);
+        }
+        p.add(egui::Shape::mesh(mesh));
+    }
+    for (i, (x, y, r)) in [(0.3, 0.3, 26.0), (0.74, 0.5, 40.0), (0.22, 0.62, 18.0)]
+        .into_iter()
+        .enumerate()
+    {
+        p.circle_filled(
+            at(x, y),
+            r,
+            colors[i].gamma_multiply(if dark { 0.35 } else { 0.55 }),
+        );
+    }
 }
 
 /// Share the open PDF.
