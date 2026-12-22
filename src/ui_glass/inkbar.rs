@@ -413,20 +413,18 @@ fn ledge(
     let bottom = bar.top() - 8.0;
     // Stop under the top pill; past that the card scrolls.
     let max_h = (bottom - screen.top() - 76.0).min(l.max_len).max(160.0);
-    let card = egui::Area::new(Id::unique(("ink-card", l.name)))
+    let card_id = Id::unique(("ink-card", l.name));
+    super::pop(ctx, Order::Foreground, card_id, bar.center_top(), open, 0.6);
+    let card = egui::Area::new(card_id)
         .order(Order::Foreground)
         .pivot(Align2::LEFT_BOTTOM)
         .fixed_pos(pos2(bar.left(), bottom))
         .constrain(true)
         .show(ctx, |ui| {
-            ui.set_opacity(l.presence.clamp(0.0, 1.0));
+            ui.set_opacity((l.presence * open * 1.4).clamp(0.0, 1.0));
             butterglass::Glass::new(super::sheet(theme).with_corner_radius(24.0))
-                .morph_from(bar, super::ease_out_back(open))
                 .inner_margin(egui::Margin::same(14))
                 .show(ui, |ui| {
-                    // The contents arrive once the glass has mostly grown.
-                    let fade = ((open - 0.4) / 0.5).clamp(0.0, 1.0);
-                    ui.multiply_opacity(fade);
                     ui.set_width(CARD_W);
                     egui::ScrollArea::vertical()
                         .id_salt("ink-card-scroll")

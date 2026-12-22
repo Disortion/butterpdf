@@ -117,12 +117,10 @@ pub fn show(
     }) && !butterglass::accessibility(ctx).reduce_motion;
     let lift = ctx.animate_value_with_time(Id::unique("tool-pill-held"), f32::from(held), 0.16);
     let scale = 1.0 + 0.10 * super::ease_out_back(lift).clamp(0.0, 1.2);
-    if (scale - 1.0).abs() > 1e-4 {
-        ctx.set_transform_layer(
-            egui::LayerId::new(Order::Foreground, Id::unique("tool-pill")),
-            egui::emath::TSTransform::new(pill.center().to_vec2() * (1.0 - scale), scale),
-        );
-    }
+    ctx.set_transform_layer(
+        egui::LayerId::new(Order::Foreground, Id::unique("tool-pill")),
+        egui::emath::TSTransform::new(pill.center().to_vec2() * (1.0 - scale), scale),
+    );
     let mut new_menu = menu;
     // The button that opened a card this frame: the card grows out of it.
     let mut opened_from: Option<Rect> = None;
@@ -206,28 +204,25 @@ pub fn show(
             .data(|d| d.get_temp::<Rect>(source_id()))
             .unwrap_or(pill);
         // 0 = still the button, 1 = the card.
-        let t = if leaving {
+        let grow = if leaving {
             let left = ((now - closing.map_or(now, |(_, s)| s)) / f64::from(MORPH_IN)) as f32;
             ctx.request_repaint();
             1.0 - super::ease_out(left)
         } else {
-            super::ease_out_back(super::opening(ctx, "tool-pill-card", MORPH_OUT))
+            super::opening(ctx, "tool-pill-card", MORPH_OUT)
         };
-        let area = egui::Area::new(Id::unique("tool-pill-card"))
+        let card_id = Id::unique("tool-pill-card");
+        super::pop(ctx, Order::Foreground, card_id, from.center(), grow, 0.55);
+        let area = egui::Area::new(card_id)
             .order(Order::Foreground)
             .fixed_pos(card_pos)
             .constrain(false)
             .show(ctx, |ui| {
-                ui.set_opacity(opacity);
+                ui.set_opacity(opacity * (grow * 1.6).clamp(0.0, 1.0));
                 // A card that carries words keeps the full tint.
                 butterglass::Glass::new(super::sheet(theme).with_corner_radius(22.0))
-                    .morph_from(from, t)
                     .inner_margin(Margin::same(CARD_PAD as i8))
                     .show(ui, |ui| {
-                        // The contents arrive after the glass has mostly
-                        // grown, and leave before it shrinks.
-                        let fade = ((t - 0.4) / 0.5).clamp(0.0, 1.0);
-                        ui.multiply_opacity(fade * fade * (3.0 - 2.0 * fade));
                         ui.set_width(WIDTH - 2.0 * CARD_PAD);
                         ui.spacing_mut().item_spacing.y = 4.0;
                         // A card on its way out is not for pressing.

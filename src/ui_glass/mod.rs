@@ -83,6 +83,75 @@ pub fn materialize(ctx: &egui::Context, name: &str) -> f32 {
     ease_out(opening(ctx, name, 0.34))
 }
 
+/// 0..=1 for a surface that comes and goes: it runs up while `open` and back
+/// down afterwards, from wherever it was. Call it every frame the surface
+/// could be showing and keep drawing while it is above 0. Under Reduce
+/// Motion it is simply 0 or 1.
+pub fn presence(ctx: &egui::Context, name: &str, open: bool, duration: f32) -> f32 {
+    let key = egui::Id::unique("glass-presence").with(name);
+    let now = ctx.input(|i| i.time);
+    let pass = ctx.cumulative_pass_nr();
+    let full = f64::from(duration.max(0.01));
+    let value = |up: bool, since: f64, from: f32| {
+        let k = (((now - since) / full) as f32).clamp(0.0, 1.0);
+        from + (f32::from(up) - from) * k
+    };
+    let (since, from) = match ctx.data(|d| d.get_temp::<(bool, f64, f32, u64)>(key)) {
+        Some((was, since, from, last)) if was == open && pass <= last + 1 => (since, from),
+        Some((was, since, from, _)) if was != open => (now, value(was, since, from)),
+        _ => (now, 0.0),
+    };
+    ctx.data_mut(|d| d.insert_temp(key, (open, since, from, pass)));
+    if butterglass::accessibility(ctx).reduce_motion {
+        return f32::from(open);
+    }
+    let v = value(open, since, from);
+    if (open && v < 1.0) || (!open && v > 0.0) {
+        ctx.request_repaint();
+    }
+    v
+}
+
+/// The popup motion: the whole layer, glass and contents together, springs
+/// out from `anchor` as `t` goes 0 to 1 and sinks back into it. Call it
+/// every frame before the area with that order and id is shown.
+pub fn pop(
+    ctx: &egui::Context,
+    order: egui::Order,
+    id: egui::Id,
+    anchor: egui::Pos2,
+    t: f32,
+    from_scale: f32,
+) {
+    let s = from_scale + (1.0 - from_scale) * ease_out_back(t);
+    ctx.set_transform_layer(
+        egui::LayerId::new(order, id),
+        egui::emath::TSTransform::new(anchor.to_vec2() * (1.0 - s), s),
+    );
+}
+
+/// A screen change (another tab, the whiteboard, the start page) dissolves
+/// in: a veil of the page colour over the canvas that fades out.
+pub fn transition(ctx: &egui::Context, canvas: egui::Rect, screen: u64, color: egui::Color32) {
+    let key = egui::Id::unique("glass-transition");
+    let now = ctx.input(|i| i.time);
+    let (shown, since) = ctx
+        .data(|d| d.get_temp::<(u64, f64)>(key))
+        .unwrap_or((screen, f64::NEG_INFINITY));
+    let since = if shown == screen { since } else { now };
+    ctx.data_mut(|d| d.insert_temp(key, (screen, since)));
+    let k = ((now - since) / 0.28) as f32;
+    if k >= 1.0 || butterglass::accessibility(ctx).reduce_motion {
+        return;
+    }
+    ctx.request_repaint();
+    ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Middle,
+        egui::Id::unique("glass-transition-veil"),
+    ))
+    .rect_filled(canvas, 0, color.gamma_multiply(1.0 - ease_out(k)));
+}
+
 /// The scroll-edge effect: content that scrolls under floating controls
 /// dissolves into the page colour at the top edge instead of being cut off
 /// by them, which keeps the glass legible without a hard bar. `height` runs

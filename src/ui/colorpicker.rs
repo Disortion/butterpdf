@@ -162,7 +162,12 @@ pub fn show(
     current: Color32,
     canvas: Rect,
 ) -> (Option<Color32>, Option<Rect>) {
-    if !is_open(ctx, key) {
+    let open = is_open(ctx, key);
+    #[cfg(feature = "glass")]
+    let t = crate::ui_glass::presence(ctx, &format!("picker-{key}"), open, 0.28);
+    #[cfg(not(feature = "glass"))]
+    let t = f32::from(open);
+    if t <= 0.0 {
         return (None, None);
     }
     // Hue and saturation are kept beside the colour: black and grey have
@@ -174,12 +179,18 @@ pub fn show(
     };
     let mut changed = false;
     let mut done = false;
-    let area = egui::Area::new(open_id(key).with("area"))
+    let anchor = pos2(canvas.center().x, canvas.bottom() - 92.0);
+    let area_id = open_id(key).with("area");
+    #[cfg(feature = "glass")]
+    crate::ui_glass::pop(ctx, Order::Foreground, area_id, anchor, t, 0.7);
+    let area = egui::Area::new(area_id)
         .order(Order::Foreground)
         .pivot(Align2::CENTER_BOTTOM)
-        .fixed_pos(pos2(canvas.center().x, canvas.bottom() - 92.0))
+        .fixed_pos(anchor)
         .constrain(true)
+        .interactable(open)
         .show(ctx, |ui| {
+            ui.set_opacity(t);
             shell(ui, theme, |ui| {
                 ui.set_width(WIDTH);
                 ui.spacing_mut().item_spacing.y = 12.0;

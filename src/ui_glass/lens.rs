@@ -133,6 +133,23 @@ pub fn cover(ui: &Ui, rect: Rect, radius: f32, theme: &Theme, appear: f32) {
     butterglass::paint_glass(ui, rect, &style);
 }
 
+/// A rim of glass round a large card: the edge light without a sheen heavy
+/// enough to wash out the words on it.
+pub fn rim(ui: &Ui, rect: Rect, radius: f32, theme: &Theme) {
+    let dark = theme.mode.is_dark();
+    let style = GlassStyle {
+        overlay: true,
+        tint: Color32::TRANSPARENT,
+        specular: if dark { 0.35 } else { 0.9 },
+        sheen: if dark { 0.05 } else { 0.1 },
+        shadow: 0.0,
+        size_adaptive: false,
+        ..GlassStyle::regular()
+    }
+    .with_corner_radius(radius);
+    butterglass::paint_glass(ui, rect, &style);
+}
+
 /// [`cover`] for the control whose glass [`highlight`] painted.
 pub fn cover_for(ui: &Ui, resp: &Response, rect: Rect, radius: f32, theme: &Theme, lit: bool) {
     let (appear, lift) = state(ui, resp, lit);

@@ -38,6 +38,7 @@ pub fn show(
     current: Mode,
     render: &mut RenderOpts,
     open: &mut bool,
+    t: f32,
 ) -> Option<Mode> {
     let mut picked = None;
     let screen = ctx.input(|i| i.content_rect());
@@ -45,11 +46,15 @@ pub fn show(
     let scrim = egui::Area::new(egui::Id::unique("settings-scrim"))
         .order(Order::Foreground)
         .fixed_pos(screen.min)
+        .interactable(*open)
         .show(ctx, |ui| {
             let r = ui.allocate_rect(screen, Sense::click_and_drag());
             let alpha = if theme.mode.is_dark() { 150 } else { 90 };
-            ui.painter()
-                .rect_filled(screen, 0.0, Color32::from_black_alpha(alpha));
+            ui.painter().rect_filled(
+                screen,
+                0.0,
+                Color32::from_black_alpha((f32::from(alpha as u8) * t) as u8),
+            );
             r
         });
     if scrim.inner.clicked() {
@@ -62,13 +67,18 @@ pub fn show(
     let width = (screen.width() - 24.0).clamp(260.0, 480.0);
     let height = (screen.height() - 24.0).max(200.0);
     let margin = 18.0;
-    let appear = super::materialize(ctx, "settings");
-    let sheet = egui::Area::new(egui::Id::unique("settings-page"))
+    // It springs up from the middle of the screen and sinks back into it.
+    let page = egui::Id::unique("settings-page");
+    super::pop(ctx, Order::Foreground, page, screen.center(), t, 0.86);
+    let leaving = !*open;
+    let sheet = egui::Area::new(page)
         .order(Order::Foreground)
         .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+        .interactable(!leaving)
         .show(ctx, |ui| {
-            // One sheet of frosted liquid glass, sized to its content.
-            butterglass::Glass::new(super::sheet(theme).with_appear(appear))
+            ui.set_opacity(super::ease_out(t));
+            // One sheet of liquid glass, sized to its content.
+            butterglass::Glass::new(super::sheet(theme))
                 .inner_margin(egui::Margin::same(margin as i8))
                 .show(ui, |ui| {
                     ui.set_width(width - 2.0 * margin);
@@ -202,9 +212,8 @@ fn body(
 /// A group of rows on the sheet: a see-through fill and a hairline, content
 /// rather than another sheet of glass (glass never stacks on glass).
 fn card(ui: &mut Ui, theme: &Theme, rows: impl FnOnce(&mut Ui)) {
-    egui::Frame::new()
-        .fill(theme.bar_bg.gamma_multiply(0.55))
-        .stroke(Stroke::new(1.0, theme.hairline))
+    let card = egui::Frame::new()
+        .fill(theme.bar_bg.gamma_multiply(0.3))
         .corner_radius(16)
         .show(ui, |ui| {
             // The frame hugs its rows, so claim the full width first.
@@ -212,6 +221,7 @@ fn card(ui: &mut Ui, theme: &Theme, rows: impl FnOnce(&mut Ui)) {
             ui.spacing_mut().item_spacing.y = 0.0;
             rows(ui);
         });
+    super::lens::rim(ui, card.response.rect, 16.0, theme);
 }
 
 /// Title row with a close button (the window itself is chrome-less).
