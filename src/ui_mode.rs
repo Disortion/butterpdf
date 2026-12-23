@@ -54,12 +54,12 @@ fn pref_path() -> Option<PathBuf> {
     crate::app::android_data_dir().map(|d| d.join("ui_mode"))
 }
 
-/// The interface the user chose last (classic when nothing is saved).
+/// The interface the user chose last (Liquid Glass when nothing is saved).
 pub fn saved() -> UiMode {
     let text = pref_path().and_then(|p| std::fs::read_to_string(p).ok());
     match text.as_deref().map(str::trim) {
-        Some("glass") => UiMode::Glass,
-        _ => UiMode::Classic,
+        Some("classic") => UiMode::Classic,
+        _ => UiMode::Glass,
     }
 }
 

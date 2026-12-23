@@ -1,6 +1,6 @@
 [package]
 name = "butterpdf"
-version = "10.5.0"
+version = "10.6.0"
 edition = "2021"
 rust-version = "1.90"
 description = "ButterPDF — a fast, lightweight, MuPDF-powered PDF viewer with an Edge-inspired interface, built for touch screens (StarBoard and other Windows IWBs), with full RTL/Arabic support"
