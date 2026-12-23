@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ButterPDF: read, annotate and sketch</title>
-<meta name="description" content="A fast PDF viewer and whiteboard for Windows, Linux and Android. Built on MuPDF, with a Liquid Glass interface, full Arabic/RTL search and pen annotation.">
+<meta name="description" content="A small, light PDF reader you can doodle on. For Windows, Linux and Android.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Outfit:wght@600&family=Noto+Sans+Arabic:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Outfit:wght@600&display=swap" rel="stylesheet">
 <style>
 :root,[data-theme=light]{--bar:#FAF9F7;--canvas:#EBE9E4;--paper:#fff;--text:#21201C;--muted:#6f695f;--accent:#C13A2B;--on:#fff;--line:#E3DFD7;color-scheme:light}
 [data-theme=dark]{--bar:#262320;--canvas:#1C1A17;--paper:#FAF9F6;--text:#F0EBE3;--muted:#A39B8E;--accent:#E8654F;--on:#1A0E0B;--line:#3A3631;color-scheme:dark}
@@ -31,7 +31,6 @@ button,input{font:inherit;color:inherit}
 button{background:none;border:0;cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 [hidden]{display:none!important}
-.ar{font-family:'Noto Sans Arabic',Figtree,sans-serif}
 .ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 /* glass */
 .g{position:relative;isolation:isolate;border-radius:var(--r,22px);box-shadow:var(--shade);background:var(--tint);-webkit-backdrop-filter:blur(var(--blur)) saturate(1.7);backdrop-filter:blur(var(--blur)) saturate(1.7)}
@@ -43,239 +42,91 @@ button{background:none;border:0;cursor:pointer}
  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 .press{transition:scale .35s cubic-bezier(.3,1.8,.5,1)}
 .press:active{scale:1.06}
-/* ambient ground */
-#ambient{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
-#ambient i{position:absolute;border-radius:50%;width:84vmax;height:84vmax;margin:-42vmax;background:radial-gradient(closest-side,rgb(var(--c)/var(--o,.42)),transparent);animation:drift 27s ease-in-out infinite alternate}
-#ambient b{position:absolute;border-radius:50%;background:rgb(var(--c)/var(--o2,.55));animation:drift 13s ease-in-out infinite alternate}
-[data-theme=dark] #ambient,[data-theme=midnight] #ambient{--o:.26;--o2:.35}
-@keyframes drift{to{translate:5vw 4vh}}
-/* layout */
-.wrap{width:min(1080px,100% - 32px);margin-inline:auto}
-section{padding:72px 0}
-.lead{color:var(--muted);max-width:60ch;margin-bottom:32px}
+/* ground: two soft lights drifting */
+body::before,body::after{content:"";position:fixed;z-index:-1;width:90vmax;height:90vmax;border-radius:50%;pointer-events:none;opacity:.16;animation:drift 18s ease-in-out infinite alternate}
+body::before{top:-45vmax;left:-35vmax;background:radial-gradient(closest-side,var(--accent),transparent)}
+body::after{bottom:-45vmax;right:-35vmax;background:radial-gradient(closest-side,#f5b83d,transparent);animation-delay:-9s;animation-direction:alternate-reverse}
+@keyframes drift{to{transform:translate(18vmax,12vmax) scale(1.15)}}
+.wrap{width:min(960px,100% - 32px);margin-inline:auto}
 nav.g{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;translate:-50% 0;z-index:40;display:flex;align-items:center;gap:2px;padding:6px 8px;white-space:nowrap}
-nav a,nav button{display:flex;align-items:center;justify-content:center;gap:8px;height:40px;min-width:40px;padding:0 12px;border-radius:20px;text-decoration:none;font-weight:600;font-size:14px}
+nav a,nav button{display:flex;align-items:center;justify-content:center;height:40px;min-width:40px;padding:0 12px;border-radius:20px;text-decoration:none;font-weight:600;font-size:14px}
 nav a:hover,nav button:hover{background:color-mix(in srgb,var(--text) 10%,transparent)}
 nav img{width:24px;height:24px}
-@media(max-width:620px){nav .wide{display:none}}
-/* hero */
-.hero{min-height:92svh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:100px 0 60px}
-.badge{--r:50%;width:104px;height:104px;display:grid;place-items:center;color:var(--accent);animation:float 3.9s ease-in-out infinite;margin-bottom:22px}
-.badge img{width:56px}
-.ring{position:absolute;inset:0;border:1.5px solid var(--accent);border-radius:50%;animation:ripple 2.2s linear infinite;pointer-events:none}
-.ring+.ring{animation-delay:-1.1s}
-@keyframes ripple{from{opacity:.3}to{scale:1.8;opacity:0}}
-@keyframes float{50%{translate:0 -8px}}
-h1{font-size:clamp(3.2rem,13vw,6.5rem);letter-spacing:-.02em}
-.tag{font-size:clamp(1.1rem,3.5vw,1.45rem);color:var(--muted)}
+.hero{min-height:88svh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:96px 0 40px}
+.hero img{width:88px;margin-bottom:20px}
+h1{font-size:clamp(3.2rem,13vw,6rem);letter-spacing:-.02em}
+.tag{font-size:clamp(1.1rem,3.5vw,1.4rem);color:var(--muted)}
 .cta{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:28px 0 20px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:52px;min-width:170px;padding:0 24px;border-radius:26px;text-decoration:none;font-weight:600;--r:26px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:52px;min-width:170px;padding:0 24px;line-height:1;text-decoration:none;font-weight:600;--r:26px}
 .btn.primary{background:color-mix(in srgb,var(--accent) 88%,transparent);color:var(--on)}
 .fine{font-size:14px;color:var(--muted)}
-/* app demo */
-.app{position:relative;height:min(640px,82svh);min-height:520px;border-radius:30px;overflow:hidden;background:var(--canvas);border:1px solid var(--line);touch-action:pan-y;user-select:none;-webkit-user-select:none}
-#board{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
-.pill{position:absolute;top:10px;left:50%;translate:-50% 0;display:flex;gap:2px;padding:6px 8px;z-index:5}
-.b{width:40px;height:40px;border-radius:20px;display:grid;place-items:center;flex:none}
-.b:hover{background:color-mix(in srgb,var(--text) 9%,transparent)}
-.b.on{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
-.b:disabled{opacity:.35;cursor:default}
-#zoomv{width:64px;font-weight:600;font-size:13.5px}
-.card{position:absolute;top:72px;left:50%;translate:-50% 0;width:260px;padding:14px;z-index:8;animation:grow .44s cubic-bezier(.3,1.5,.5,1);transform-origin:top}
-@keyframes grow{from{scale:.6;opacity:0}}
-.row{display:flex;align-items:center;gap:12px;width:100%;height:46px;padding:0 10px;border-radius:14px;text-align:start}
-.row:hover{background:color-mix(in srgb,var(--text) 9%,transparent)}
-.row input{margin-inline-start:auto;width:18px;height:18px;accent-color:var(--accent)}
-.seg{display:flex;gap:4px;padding:4px;border-radius:20px;background:color-mix(in srgb,var(--text) 8%,transparent);margin-bottom:8px}
-.seg button{flex:1;height:34px;border-radius:17px;font-weight:600;font-size:14px}
-.seg button.on{background:var(--bar);box-shadow:0 1px 5px rgba(0,0,0,.18)}
-.ledge{position:absolute;bottom:16px;z-index:6}
-.pen{left:16px;--r:32px;width:64px;height:64px;display:grid;place-items:center}
-.pen .b{width:48px;height:48px;border-radius:24px;background:var(--ink,#d22020);color:#fff}
-.dial{right:16px;height:64px;padding:8px 10px}
-.dial button{width:112px;height:48px;border-radius:24px;font-weight:600;font-size:18px}
-.dial span{color:var(--muted);font-size:14px;font-weight:400}
-.ink{position:absolute;left:16px;bottom:90px;width:268px;max-height:calc(100% - 170px);overflow:auto;padding:14px;z-index:7;animation:grow .44s cubic-bezier(.3,1.5,.5,1);transform-origin:bottom left;overscroll-behavior:contain}
-.ink header{display:flex;justify-content:space-between;align-items:center;font-weight:600}
-.ink header button{color:var(--accent);font-weight:600;padding:4px 8px}
-.ink h4{font-size:12px;color:var(--muted);margin:10px 0 4px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.sw{width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.7);box-shadow:0 0 0 1px rgba(0,0,0,.2)}
-.sw.on{outline:3px solid var(--accent);outline-offset:1px}
-.dot{display:block;border-radius:50%;background:currentColor}
-.pad{position:absolute;right:16px;bottom:90px;width:208px;padding:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;z-index:7;animation:grow .3s;transform-origin:bottom right}
-.pad output{grid-column:1/-1;text-align:center;font-weight:600}
-.pad button{height:44px;border-radius:16px;background:color-mix(in srgb,var(--text) 8%,transparent);font-weight:600}
-.hint{position:absolute;left:0;right:0;top:44%;text-align:center;color:var(--muted);pointer-events:none;padding:0 24px}
-@media(min-width:700px){.pill{left:12px;translate:none}.card{left:12px;translate:none}}
-/* cards */
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
-.tile{padding:24px}
+section{padding:40px 0}
+h2{font-size:clamp(1.6rem,4.5vw,2.1rem);margin-bottom:20px;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.tile{padding:22px}
 .tile>.ic{width:26px;height:26px;color:var(--accent)}
 .tile p{color:var(--muted);font-size:15px}
-.tile a{display:inline-block;margin-top:14px;color:var(--accent);font-weight:600}
-.tile code{font-size:12.5px;overflow-wrap:anywhere}
-/* themes */
-.themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
-.th{padding:14px;text-align:start;font-weight:600}
-.th i{display:block;height:64px;border-radius:14px;margin-bottom:10px;border:1px solid rgba(128,128,128,.35)}
-.th[aria-pressed=true]{outline:2px solid var(--accent)}
-/* find */
-.find{padding:20px;max-width:680px}
-.find input{width:100%;height:52px;border-radius:26px;border:1px solid var(--line);background:var(--bar);padding:0 20px;font-size:18px}
-.find ul{list-style:none;margin-top:12px}
-.find li{padding:10px 8px;font-size:1.3rem;line-height:2;border-bottom:1px solid color-mix(in srgb,var(--text) 12%,transparent)}
-.find li.miss{opacity:.3}
-mark{background:rgba(255,220,0,.55);color:inherit;border-radius:4px}
-.words{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.words button{padding:4px 14px;border-radius:99px;border:1px solid var(--line);background:var(--bar)}
-kbd{font:600 13px Figtree,sans-serif;background:var(--bar);border:1px solid var(--line);border-bottom-width:3px;border-radius:7px;padding:2px 7px;white-space:nowrap}
-.keys{display:flex;flex-wrap:wrap;gap:12px 24px;padding:24px}
-footer{padding:40px 0 60px;font-size:14px;color:var(--muted)}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-.still *{animation:none!important;transition:none!important}
+a.tile{display:block;text-decoration:none}
+.tile b{display:block;margin-top:12px;color:var(--accent)}
+.star{display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px;padding:32px 24px}
+.star p{color:var(--muted);max-width:52ch}
+footer{padding:32px 0 48px;font-size:14px;color:var(--muted);text-align:center}
+#intro{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:var(--canvas);pointer-events:none;animation:melt .5s 1.2s ease forwards}
+#intro img{width:104px;animation:pop .8s cubic-bezier(.3,1.7,.5,1) both}
+#intro b{font:600 30px Outfit,Figtree,sans-serif;animation:rise .6s .25s ease-out both}
+.hero>*{animation:rise .7s 1.3s cubic-bezier(.22,1,.36,1) backwards}
+.hero>:nth-child(2){animation-delay:1.39s}.hero>:nth-child(3){animation-delay:1.48s}.hero>:nth-child(4){animation-delay:1.57s}.hero>:nth-child(5){animation-delay:1.66s}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+@keyframes rise{from{transform:translateY(22px);opacity:0}}
+@keyframes melt{to{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#intro{display:none}}
+@media(prefers-reduced-motion:reduce){*,body::before,body::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
-<div id="ambient" aria-hidden="true">
-<i style="--c:110 150 255;left:10%;top:15%"></i><i style="--c:255 130 175;left:95%;top:30%;animation-delay:-8s"></i>
-<i style="--c:90 215 195;left:15%;top:80%;animation-delay:-15s"></i><i style="--c:255 185 100;left:85%;top:85%;animation-delay:-21s"></i>
-<b style="--c:110 150 255;left:28%;top:30%;width:52px;height:52px"></b><b style="--c:255 130 175;left:72%;top:50%;width:80px;height:80px;animation-delay:-5s"></b><b style="--c:90 215 195;left:20%;top:62%;width:36px;height:36px;animation-delay:-9s"></b>
-</div>
-
+<div id="intro" aria-hidden="true"><img src="icon.svg" alt=""><b>ButterPDF</b></div>
 <nav class="g" data-lens aria-label="Main">
   <a href="#top" aria-label="ButterPDF home"><img src="icon.svg" alt=""></a>
-  <a href="#try">Try it</a><a href="#features">Features</a><a class="wide" href="#arabic">Arabic</a><a href="#download">Download</a>
+  <a href="#features">Features</a><a href="#download">Download</a><a href="https://github.com/Disortion/butterpdf">GitHub</a>
   <button id="themeBtn" aria-label="Next theme" data-i="Palette"></button>
 </nav>
-
 <main id="top">
 <div class="hero wrap">
-  <div class="g badge press" data-lens><span class="ring"></span><span class="ring"></span><img src="icon.svg" alt="ButterPDF icon"></div>
+  <img src="icon.svg" alt="">
   <h1>ButterPDF</h1>
-  <p class="tag">Read, annotate and sketch.</p>
+  <p class="tag">A little PDF reader you can doodle on.</p>
   <div class="cta">
     <a class="g btn primary press" href="#download"><span data-i="Save"></span>Download</a>
-    <a class="g btn press" data-lens href="#try"><span data-i="Pen"></span>Whiteboard</a>
+    <a class="g btn press" data-lens href="https://github.com/Disortion/butterpdf">Peek at the code</a>
   </div>
-  <p class="fine">Windows, Linux and Android · built on MuPDF · AGPL-3.0 · <span id="ver">v10.5.0</span></p>
+  <p class="fine">Windows, Linux and Android · <span id="ver">v10.5.0</span></p>
 </div>
-
-<section id="try" class="wrap">
-  <h2>Try the controls</h2>
-  <p class="lead">A browser sketch of the Liquid Glass interface: the tool pill on top, the pen bottom-left, the page dial bottom-right. Draw on it.</p>
-  <div class="app" id="app">
-    <canvas id="board" aria-label="Drawing surface"></canvas>
-    <p class="hint" id="hint">Draw here</p>
-    <div class="g pill" data-lens>
-      <button class="b" data-i="Open" id="bOpen" aria-label="Open a PDF"></button>
-      <button class="b" data-i="Undo" id="undo" aria-label="Undo" disabled></button>
-      <button class="b" data-i="Redo" id="redo" aria-label="Redo" disabled></button>
-      <button class="b" id="zoomv" aria-label="Zoom">100%</button>
-      <button class="b" data-i="Search" id="bFind" aria-label="Find"></button>
-      <button class="b" id="more" aria-label="More">•••</button>
-    </div>
-    <div class="g panel card" id="zoomCard" hidden>
-      <button class="row" data-z="in"><span data-i="ZoomIn"></span>Zoom in</button>
-      <button class="row" data-z="out"><span data-i="ZoomOut"></span>Zoom out</button>
-      <button class="row" data-z="one"><span data-i="File"></span>Actual size</button>
-      <button class="row" data-z="width"><span data-i="FitWidth"></span>Fit width</button>
-      <button class="row" data-z="page"><span data-i="FitPage"></span>Fit page</button>
-    </div>
-    <div class="g panel card" id="moreCard" hidden>
-      <div class="seg"><button data-s="pdf">PDF</button><button data-s="wb" class="on">Whiteboard</button></div>
-      <label class="row">Reduce transparency<input type="checkbox" data-a="frost"></label>
-      <label class="row">Increase contrast<input type="checkbox" data-a="contrast"></label>
-      <label class="row">Reduce motion<input type="checkbox" data-a="still"></label>
-    </div>
-    <div class="g panel ink" id="inkCard" hidden>
-      <header>Ink <button id="done">Done</button></header>
-      <h4>Draw</h4><div class="chips" id="draw"></div>
-      <h4>Shapes</h4><div class="chips" id="shapes"></div>
-      <h4>Colour</h4><div class="chips" id="colors"></div>
-      <h4>Size</h4><div class="chips" id="sizes"></div>
-    </div>
-    <div class="g ledge pen press" data-lens><button class="b" data-i="Pen" id="penBtn" aria-label="Pen: choose a tool, colour and size"></button></div>
-    <div class="g pad panel" id="pad" hidden></div>
-    <div class="g ledge dial press" data-lens><button id="dial" aria-label="Go to page">1 <span>/ 24</span></button></div>
-  </div>
-</section>
-
-<section id="features" class="wrap">
-  <h2>Made for the board</h2>
-  <p class="lead">For classroom and meeting-room machines: no administrator rights, and the PDF engine is compiled in.</p>
-  <div class="grid">
-    <article class="g panel tile"><span data-i="Board"></span><h3>Whiteboards</h3><p>An infinite dot-grid plane. Boards A, B, C… each keep their own colour, view and undo history, and save automatically.</p></article>
-    <article class="g panel tile"><span data-i="Pen"></span><h3>Pen and shapes</h3><p>Pressure-sensitive pen, marker, highlighter, a text-row highlighter, nine shapes with connect dots, and an eraser.</p></article>
-    <article class="g panel tile"><span data-i="File"></span><h3>Document tabs</h3><p>A second PDF brings a floating tab strip. Each tab keeps its scroll, zoom, ink and find results.</p></article>
-    <article class="g panel tile"><span data-i="FitPage"></span><h3>Crisp tiled rendering</h3><p>Worker threads, a 32 MiB tile cache and background prefetch. Zoom from 10% to 600%.</p></article>
-    <article class="g panel tile"><span data-i="Snap"></span><h3>Touch first</h3><p>Pinch-zoom, filtered two-finger pan and palm rejection, with finger-sized targets. Tuned for StarBoard.</p></article>
-    <article class="g panel tile"><span data-i="Shield"></span><h3>Two interfaces</h3><p>Liquid Glass or Classic, switched in Settings. Glass needs a GPU with Vulkan, DirectX 12 or Metal; Classic runs on OpenGL.</p></article>
-  </div>
-</section>
-
-<section class="wrap">
-  <h2>Four themes</h2>
-  <p class="lead">The same palettes as the app. Pick one and the whole page changes.</p>
-  <div class="themes">
-    <button class="g panel th press" data-t="light"><i style="background:linear-gradient(135deg,#FAF9F7 50%,#C13A2B 50%)"></i>Light</button>
-    <button class="g panel th press" data-t="dark"><i style="background:linear-gradient(135deg,#262320 50%,#E8654F 50%)"></i>Dark</button>
-    <button class="g panel th press" data-t="sepia"><i style="background:linear-gradient(135deg,#EFE6D3 50%,#8B5E3C 50%)"></i>Sepia</button>
-    <button class="g panel th press" data-t="midnight"><i style="background:linear-gradient(135deg,#181F2D 50%,#818CF8 50%)"></i>Midnight</button>
-  </div>
-</section>
-
-<section id="arabic" class="wrap">
-  <h2>Find that reads Arabic</h2>
-  <p class="lead">Matches with or without harakat and tatweel, folds presentation forms, and treats ٢٠٢٤ and 2024 alike. The app also has an on-screen Arabic and Latin keyboard.</p>
-  <div class="g panel find">
-    <input id="q" class="ar" dir="auto" value="كتاب" aria-label="Search the sample lines">
-    <div class="words"><button class="ar">كتاب</button><button class="ar">الموجات</button><button>2024</button><button>physics</button></div>
-    <ul class="ar" id="hits"><li dir="rtl">هٰذا كِتَابُ الفيزياء</li><li dir="rtl">الفصل الثالث: المَوْجَات</li><li dir="rtl">العام الدراسي ٢٠٢٤</li><li dir="rtl">كتـــاب النشاط</li><li dir="ltr">Physics, grade 12</li></ul>
-  </div>
-</section>
-
-<section id="download" class="wrap">
-  <h2>Download</h2>
-  <p class="lead">From GitHub Releases. Desktop packages include both interfaces; the APK holds both in one library.</p>
-  <div class="grid">
-    <article class="g panel tile"><h3>Windows</h3><p>Per-user installer (no admin), silent MSI for IT, or a portable ZIP for a USB stick.</p><p><code>ButterPDF-Setup-vX.Y.Z.exe<br>ButterPDF-X.Y.Z-x64.msi<br>ButterPDF-X.Y.Z-win-x64-portable.zip</code></p><a href="https://github.com/Disortion/butterpdf/releases/latest">Get Windows builds →</a></article>
-    <article class="g panel tile"><h3>Linux</h3><p>Extract and run <code>./butterpdf</code> on X11 or Wayland. A desktop file is included.</p><p><code>ButterPDF-X.Y.Z-linux-x64-portable.tar.gz</code></p><a href="https://github.com/Disortion/butterpdf/releases/latest">Get the Linux build →</a></article>
-    <article class="g panel tile"><h3>Android</h3><p>One native APK for arm64 phones, tablets and panels. Opens PDFs from “Open with”.</p><p><code>ButterPDF-X.Y.Z-android-aarch64-release.apk</code></p><a href="https://github.com/Disortion/butterpdf/releases/latest">Get the APK →</a></article>
-  </div>
-</section>
-
-<section class="wrap">
-  <h2>Keyboard</h2>
-  <p class="lead">Optional: the page dial and find both work by touch.</p>
-  <div class="g panel keys">
-    <span><kbd>Ctrl+O</kbd> open</span><span><kbd>Ctrl+T</kbd> new tab</span><span><kbd>Ctrl+W</kbd> close tab</span><span><kbd>Ctrl+Tab</kbd> next tab</span><span><kbd>Ctrl+Plus/−</kbd> zoom</span><span><kbd>PgUp/PgDn</kbd> pages</span><span><kbd>Ctrl+F</kbd> find</span><span><kbd>Ctrl+G</kbd> go to page</span><span><kbd>Ctrl+B</kbd> whiteboard</span><span><kbd>Ctrl+,</kbd> settings</span><span><kbd>Esc</kbd> close find</span>
-  </div>
-</section>
-
-<section class="wrap">
-  <div class="g panel tile">
-    <h2>Help get ButterPDF code-signed</h2>
-    <p>The Windows builds are unsigned, so Windows shows “Unknown publisher”. A code-signing certificate costs real money. Stars don’t pay for it directly, but they put the project on the map and attract contributors.</p>
-    <div class="cta" style="justify-content:flex-start;margin-bottom:0"><a class="g btn primary press" style="margin:0;color:var(--on)" href="https://github.com/Disortion/butterpdf"><span data-i="Star"></span>Star on GitHub <span id="stars"></span></a></div>
-  </div>
-</section>
+<section id="features" class="wrap"><div class="grid">
+<article class="g panel tile"><span data-i="Pen"></span><h3>Scribble on it</h3><p>Draw, highlight and add shapes. No PDF? Use it as a whiteboard.</p></article>
+<article class="g panel tile"><span data-i="FitPage"></span><h3>It’s light</h3><p>One small app that doesn’t hog your computer. Great for older ones.</p></article>
+<article class="g panel tile"><span data-i="Shield"></span><h3>No admin? No problem</h3><p>Install it just for you, or run it straight off a USB stick.</p></article>
+</div></section>
+<section id="download" class="wrap"><h2>Grab it</h2><div class="grid">
+<a class="g panel tile press" href="https://github.com/Disortion/butterpdf/releases/latest"><h3>Windows</h3><p>Run the installer, or grab the ZIP.</p><b>Get for Windows →</b></a>
+<a class="g panel tile press" href="https://github.com/Disortion/butterpdf/releases/latest"><h3>Linux</h3><p>Unzip it and run. That’s it.</p><b>Get for Linux →</b></a>
+<a class="g panel tile press" href="https://github.com/Disortion/butterpdf/releases/latest"><h3>Android</h3><p>An APK for your phone or tablet.</p><b>Get the APK →</b></a>
+</div></section>
+<section class="wrap"><div class="g panel star">
+  <p>Like it? A star really helps, and it makes our day.</p>
+  <a class="g btn primary press" href="https://github.com/Disortion/butterpdf"><span data-i="Star"></span><span>Star on GitHub<span id="stars"></span></span></a>
+</div></section>
 </main>
-
-<footer class="wrap">ButterPDF · AGPL-3.0 · <a href="https://github.com/Disortion/butterpdf">Source</a> · engine: <a href="https://mupdf.com">MuPDF</a> · UI: <a href="https://github.com/emilk/egui">egui</a> · fonts: Figtree, Outfit, Noto Sans Arabic (OFL) · icons: <a href="https://lucide.dev">Lucide</a></footer>
+<footer class="wrap">Free and open source (AGPL-3.0) · built on <a href="https://mupdf.com">MuPDF</a></footer>
 <svg id="defs" width="0" height="0" style="position:absolute" aria-hidden="true"></svg>
-
 <script>
-const ICONS={"Open": "M6 14 L7.5 11.1 L7.93 10.53 L8.54 10.14 L9.24 10 L20 10 L20.71 10.13 L21.34 10.51 L21.78 11.08 L21.99 11.78 L21.94 12.5 L20.4 18.5 L20.13 19.1 L19.68 19.59 L19.1 19.9 L18.45 20 L4 20 L3.38 19.9 L2.82 19.62 L2.38 19.18 L2.1 18.62 L2 18 L2 5 L2.1 4.38 L2.38 3.82 L2.82 3.38 L3.38 3.1 L4 3 L7.9 3 L8.55 3.1 L9.14 3.42 L9.59 3.9 L10.4 5.1 L10.85 5.58 L11.42 5.89 L12.07 6 L18 6 L18.62 6.1 L19.18 6.38 L19.62 6.82 L19.9 7.38 L20 8 L20 10", "Search": "M21 21 L16.66 16.66M19 11 L18.73 13.07 L17.93 15 L16.66 16.66 L15 17.93 L13.07 18.73 L11 19 L8.93 18.73 L7 17.93 L5.34 16.66 L4.07 15 L3.27 13.07 L3 11 L3.27 8.93 L4.07 7 L5.34 5.34 L7 4.07 L8.93 3.27 L11 3 L13.07 3.27 L15 4.07 L16.66 5.34 L17.93 7 L18.73 8.93 L19 11", "Close": "M18 6 L6 18M6 6 L18 18", "Settings": "M9.67 4.14 L9.87 3.4 L10.29 2.76 L10.89 2.29 L11.62 2.05 L12.38 2.05 L13.11 2.29 L13.71 2.76 L14.13 3.4 L14.33 4.14 L14.51 4.86 L14.91 5.49 L15.49 5.96 L16.19 6.22 L16.93 6.25 L17.65 6.05 L18.39 5.85 L19.15 5.9 L19.85 6.19 L20.43 6.7 L20.81 7.36 L20.95 8.11 L20.86 8.86 L20.52 9.54 L19.98 10.08 L19.45 10.6 L19.1 11.26 L18.98 12 L19.1 12.73 L19.45 13.4 L19.98 13.91 L20.52 14.45 L20.86 15.14 L20.95 15.89 L20.81 16.64 L20.43 17.3 L19.85 17.8 L19.15 18.1 L18.39 18.15 L17.65 17.95 L16.93 17.75 L16.19 17.78 L15.49 18.04 L14.91 18.51 L14.51 19.14 L14.33 19.86 L14.13 20.6 L13.71 21.24 L13.11 21.7 L12.38 21.95 L11.62 21.95 L10.89 21.7 L10.29 21.24 L9.87 20.6 L9.67 19.86 L9.49 19.14 L9.09 18.51 L8.51 18.04 L7.81 17.78 L7.07 17.75 L6.35 17.95 L5.62 18.15 L4.85 18.1 L4.15 17.8 L3.58 17.3 L3.19 16.64 L3.04 15.89 L3.14 15.14 L3.48 14.45 L4.02 13.91 L4.55 13.4 L4.9 12.73 L5.02 12 L4.9 11.26 L4.55 10.6 L4.02 10.08 L3.48 9.54 L3.15 8.86 L3.05 8.11 L3.19 7.36 L3.58 6.7 L4.15 6.2 L4.85 5.9 L5.61 5.85 L6.35 6.05 L7.07 6.25 L7.81 6.22 L8.51 5.96 L9.09 5.49 L9.49 4.86 L9.67 4.14M15 12 L14.9 12.78 L14.6 13.5 L14.12 14.12 L13.5 14.6 L12.78 14.9 L12 15 L11.22 14.9 L10.5 14.6 L9.88 14.12 L9.4 13.5 L9.1 12.78 L9 12 L9.1 11.22 L9.4 10.5 L9.88 9.88 L10.5 9.4 L11.22 9.1 L12 9 L12.78 9.1 L13.5 9.4 L14.12 9.88 L14.6 10.5 L14.9 11.22 L15 12", "Share": "M12 2 L12 15M16 6 L12 2 L8 6M4 12 L4 20 L4.1 20.62 L4.38 21.18 L4.82 21.62 L5.38 21.9 L6 22 L18 22 L18.62 21.9 L19.18 21.62 L19.62 21.18 L19.9 20.62 L20 20 L20 12", "Board": "M2 3 L22 3M21 3 L21 14 L20.9 14.62 L20.62 15.18 L20.18 15.62 L19.62 15.9 L19 16 L5 16 L4.38 15.9 L3.82 15.62 L3.38 15.18 L3.1 14.62 L3 14 L3 3M7 21 L12 16 L17 21", "Palette": "M12 22 L8.91 21.51 L6.12 20.09 L3.91 17.88 L2.49 15.09 L2 12 L2.49 8.91 L3.91 6.12 L6.12 3.91 L8.91 2.49 L12 2 L15.09 2.44 L17.88 3.72 L20.09 5.71 L21.51 8.22 L22 11 L21.75 12.54 L21.05 13.94 L19.94 15.04 L18.55 15.76 L17 16 L14.75 16 L14.21 16.09 L13.71 16.34 L13.33 16.73 L13.08 17.22 L13 17.77 L13.09 18.31 L13.35 18.8 L13.65 19.2 L13.91 19.69 L14 20.23 L13.92 20.78 L13.67 21.27 L13.29 21.66 L12.79 21.91 L12.25 22 L12 22M14 6.5 L13.98 6.63 L13.93 6.75 L13.85 6.85 L13.75 6.93 L13.63 6.98 L13.5 7 L13.37 6.98 L13.25 6.93 L13.15 6.85 L13.07 6.75 L13.02 6.63 L13 6.5 L13.02 6.37 L13.07 6.25 L13.15 6.15 L13.25 6.07 L13.37 6.02 L13.5 6 L13.63 6.02 L13.75 6.07 L13.85 6.15 L13.93 6.25 L13.98 6.37 L14 6.5M18 10.5 L17.98 10.63 L17.93 10.75 L17.85 10.85 L17.75 10.93 L17.63 10.98 L17.5 11 L17.37 10.98 L17.25 10.93 L17.15 10.85 L17.07 10.75 L17.02 10.63 L17 10.5 L17.02 10.37 L17.07 10.25 L17.15 10.15 L17.25 10.07 L17.37 10.02 L17.5 10 L17.63 10.02 L17.75 10.07 L17.85 10.15 L17.93 10.25 L17.98 10.37 L18 10.5M7 12.5 L6.98 12.63 L6.93 12.75 L6.85 12.85 L6.75 12.93 L6.63 12.98 L6.5 13 L6.37 12.98 L6.25 12.93 L6.15 12.85 L6.07 12.75 L6.02 12.63 L6 12.5 L6.02 12.37 L6.07 12.25 L6.15 12.15 L6.25 12.07 L6.37 12.02 L6.5 12 L6.63 12.02 L6.75 12.07 L6.85 12.15 L6.93 12.25 L6.98 12.37 L7 12.5M9 7.5 L8.98 7.63 L8.93 7.75 L8.85 7.85 L8.75 7.93 L8.63 7.98 L8.5 8 L8.37 7.98 L8.25 7.93 L8.15 7.85 L8.07 7.75 L8.02 7.63 L8 7.5 L8.02 7.37 L8.07 7.25 L8.15 7.15 L8.25 7.07 L8.37 7.02 L8.5 7 L8.63 7.02 L8.75 7.07 L8.85 7.15 L8.93 7.25 L8.98 7.37 L9 7.5", "ZoomIn": "M19 11 L18.73 13.07 L17.93 15 L16.66 16.66 L15 17.93 L13.07 18.73 L11 19 L8.93 18.73 L7 17.93 L5.34 16.66 L4.07 15 L3.27 13.07 L3 11 L3.27 8.93 L4.07 7 L5.34 5.34 L7 4.07 L8.93 3.27 L11 3 L13.07 3.27 L15 4.07 L16.66 5.34 L17.93 7 L18.73 8.93 L19 11M21 21 L16.65 16.65M11 8 L11 14M8 11 L14 11", "ZoomOut": "M19 11 L18.73 13.07 L17.93 15 L16.66 16.66 L15 17.93 L13.07 18.73 L11 19 L8.93 18.73 L7 17.93 L5.34 16.66 L4.07 15 L3.27 13.07 L3 11 L3.27 8.93 L4.07 7 L5.34 5.34 L7 4.07 L8.93 3.27 L11 3 L13.07 3.27 L15 4.07 L16.66 5.34 L17.93 7 L18.73 8.93 L19 11M21 21 L16.65 16.65M8 11 L14 11", "FitWidth": "M18 8 L22 12 L18 16M2 12 L22 12M6 8 L2 12 L6 16", "FitPage": "M3 7 L3 5 L3.1 4.38 L3.38 3.82 L3.82 3.38 L4.38 3.1 L5 3 L7 3M17 3 L19 3 L19.62 3.1 L20.18 3.38 L20.62 3.82 L20.9 4.38 L21 5 L21 7M21 17 L21 19 L20.9 19.62 L20.62 20.18 L20.18 20.62 L19.62 20.9 L19 21 L17 21M7 21 L5 21 L4.38 20.9 L3.82 20.62 L3.38 20.18 L3.1 19.62 L3 19 L3 17", "Pen": "M21.17 6.81 L21.74 6.01 L21.99 5.07 L21.9 4.09 L21.49 3.2 L20.8 2.51 L19.91 2.1 L18.94 2.01 L17.99 2.26 L17.19 2.83 L3.84 16.17 L3.54 16.56 L3.34 17 L2.02 21.36 L2 21.53 L2.04 21.71 L2.15 21.85 L2.29 21.95 L2.47 22 L2.64 21.98 L7 20.66 L7.44 20.46 L7.83 20.16 L21.17 6.81", "Marker": "M10 2 L10 4M14 2 L14 6M17 2 L17.31 2.05 L17.59 2.19 L17.81 2.41 L17.95 2.69 L18 3 L18 12 L6 12 L6 3 L6.05 2.69 L6.19 2.41 L6.41 2.19 L6.69 2.05 L7 2 L17 2M6 12 L5.69 12.05 L5.41 12.19 L5.19 12.41 L5.05 12.69 L5 13 L5 14 L5.1 14.62 L5.38 15.18 L5.82 15.62 L6.38 15.9 L7 16 L9 16 L9.31 16.05 L9.59 16.19 L9.81 16.41 L9.95 16.69 L10 17 L10 19.9 L10.1 20.52 L10.38 21.08 L10.82 21.52 L11.38 21.8 L12 21.9 L12.62 21.8 L13.18 21.52 L13.62 21.08 L13.9 20.52 L14 19.9 L14 17 L14.05 16.69 L14.19 16.41 L14.41 16.19 L14.69 16.05 L15 16 L17 16 L17.62 15.9 L18.18 15.62 L18.62 15.18 L18.9 14.62 L19 14 L19 13 L18.95 12.69 L18.81 12.41 L18.59 12.19 L18.31 12.05 L18 12", "Highlighter": "M9 11 L3 17 L3 20 L12 20 L15 17M22 12 L17.4 16.6 L16.76 17.02 L16 17.17 L15.24 17.02 L14.6 16.6 L9.4 11.4 L8.98 10.76 L8.83 10 L8.98 9.24 L9.4 8.6 L14 4", "TextSelect": "M14 21 L15 21M14 3 L15 3M19 3 L19.62 3.1 L20.18 3.38 L20.62 3.82 L20.9 4.38 L21 5M21 14 L21 15M21 19 L20.9 19.62 L20.62 20.18 L20.18 20.62 L19.62 20.9 L19 21M21 9 L21 10M3 14 L3 15M3 9 L3 10M5 21 L4.38 20.9 L3.82 20.62 L3.38 20.18 L3.1 19.62 L3 19M5 3 L4.38 3.1 L3.82 3.38 L3.38 3.82 L3.1 4.38 L3 5M7 12 L17 12M7 16 L13 16M7 8 L15 8M9 21 L10 21M9 3 L10 3", "Line": "M22 2 L2 22", "Rectangle": "M20 5 L20.52 5.07 L21 5.27 L21.41 5.59 L21.73 6 L21.93 6.48 L22 7 L22 17 L21.93 17.52 L21.73 18 L21.41 18.41 L21 18.73 L20.52 18.93 L20 19 L4 19 L3.48 18.93 L3 18.73 L2.59 18.41 L2.27 18 L2.07 17.52 L2 17 L2 7 L2.07 6.48 L2.27 6 L2.59 5.59 L3 5.27 L3.48 5.07 L4 5 L20 5", "Circle": "M22 12 L21.66 14.59 L20.66 17 L19.07 19.07 L17 20.66 L14.59 21.66 L12 22 L9.41 21.66 L7 20.66 L4.93 19.07 L3.34 17 L2.34 14.59 L2 12 L2.34 9.41 L3.34 7 L4.93 4.93 L7 3.34 L9.41 2.34 L12 2 L14.59 2.34 L17 3.34 L19.07 4.93 L20.66 7 L21.66 9.41 L22 12", "Triangle": "M13.73 4 L13.28 3.47 L12.68 3.12 L12 3 L11.32 3.12 L10.72 3.47 L10.27 4 L2.27 18 L2.03 18.65 L2.03 19.35 L2.27 20 L2.71 20.53 L3.32 20.88 L4 21 L20 21 L20.68 20.88 L21.29 20.53 L21.73 20 L21.97 19.35 L21.97 18.65 L21.73 18 L13.73 4", "Diamond": "M2.7 10.3 L2.26 10.91 L2.02 11.63 L2.02 12.38 L2.26 13.1 L2.7 13.71 L10.29 21.3 L10.9 21.74 L11.62 21.98 L12.37 21.98 L13.09 21.74 L13.7 21.3 L21.29 13.71 L21.73 13.1 L21.97 12.38 L21.97 11.63 L21.73 10.91 L21.29 10.3 L13.7 2.71 L13.09 2.27 L12.37 2.03 L11.62 2.03 L10.9 2.27 L10.29 2.71 L2.7 10.3", "Arrow": "M7 7 L17 7 L17 17M7 17 L17 7", "Star": "M11.53 2.29 L11.62 2.16 L11.76 2.06 L11.92 2.01 L12.08 2.01 L12.24 2.06 L12.38 2.16 L12.47 2.29 L14.79 6.97 L15.18 7.53 L15.73 7.93 L16.38 8.13 L21.55 8.89 L21.71 8.94 L21.84 9.04 L21.94 9.17 L21.99 9.33 L21.99 9.5 L21.94 9.66 L21.84 9.79 L18.1 13.43 L17.7 13.98 L17.49 14.63 L17.49 15.31 L18.38 20.45 L18.38 20.62 L18.33 20.78 L18.23 20.92 L18.09 21.02 L17.93 21.07 L17.76 21.07 L17.6 21.01 L12.99 18.58 L12.34 18.37 L11.66 18.37 L11.01 18.58 L6.4 21.01 L6.24 21.06 L6.07 21.07 L5.91 21.01 L5.77 20.91 L5.67 20.78 L5.62 20.62 L5.63 20.45 L6.51 15.31 L6.51 14.63 L6.3 13.98 L5.9 13.43 L2.16 9.79 L2.06 9.66 L2 9.5 L2 9.33 L2.06 9.17 L2.16 9.04 L2.29 8.94 L2.45 8.89 L7.62 8.13 L8.27 7.93 L8.82 7.53 L9.22 6.97 L11.53 2.29", "Heart": "M2 9.5 L2.32 7.64 L3.25 6.01 L4.68 4.78 L6.44 4.1 L8.32 4.06 L10.11 4.66 L11.59 5.82 L11.74 5.93 L11.91 5.99 L12.09 5.99 L12.26 5.93 L12.41 5.82 L13.89 4.65 L15.68 4.05 L17.56 4.09 L19.33 4.76 L20.76 5.99 L21.68 7.64 L22 9.5 L21.98 9.92 L21.93 10.33 L21.85 10.73 L21.74 11.12 L21.61 11.49 L21.45 11.85 L21.26 12.2 L21.06 12.55 L20.84 12.88 L20.61 13.2 L20.36 13.52 L20.1 13.83 L19.83 14.13 L19.56 14.43 L19.28 14.72 L19 15 L13.51 20.31 L12.98 20.74 L12.35 20.97 L11.68 20.97 L11.04 20.75 L10.51 20.33 L5 15 L4.72 14.72 L4.44 14.43 L4.17 14.13 L3.9 13.83 L3.64 13.52 L3.39 13.21 L3.16 12.88 L2.94 12.55 L2.74 12.21 L2.55 11.86 L2.39 11.49 L2.26 11.12 L2.15 10.73 L2.07 10.34 L2.02 9.92 L2 9.5", "Cloud": "M17.5 19 L9 19 L6.83 18.65 L4.87 17.65 L3.32 16.08 L2.33 14.12 L2 11.94 L2.37 9.77 L3.39 7.82 L4.97 6.28 L6.94 5.31 L9.12 5 L11.29 5.38 L13.23 6.42 L14.76 8.02 L15.71 10 L17.5 10 L18.89 10.22 L20.14 10.86 L21.14 11.86 L21.78 13.11 L22 14.5 L21.78 15.89 L21.14 17.14 L20.14 18.14 L18.89 18.78 L17.5 19", "Snap": "M21 5 L20.93 5.52 L20.73 6 L20.41 6.41 L20 6.73 L19.52 6.93 L19 7 L18.48 6.93 L18 6.73 L17.59 6.41 L17.27 6 L17.07 5.52 L17 5 L17.07 4.48 L17.27 4 L17.59 3.59 L18 3.27 L18.48 3.07 L19 3 L19.52 3.07 L20 3.27 L20.41 3.59 L20.73 4 L20.93 4.48 L21 5M7 19 L6.93 19.52 L6.73 20 L6.41 20.41 L6 20.73 L5.52 20.93 L5 21 L4.48 20.93 L4 20.73 L3.59 20.41 L3.27 20 L3.07 19.52 L3 19 L3.07 18.48 L3.27 18 L3.59 17.59 L4 17.27 L4.48 17.07 L5 17 L5.52 17.07 L6 17.27 L6.41 17.59 L6.73 18 L6.93 18.48 L7 19M5 17 L5.59 13.29 L7.29 9.95 L9.95 7.29 L13.29 5.59 L17 5", "Eraser": "M21 21 L8 21 L7.23 20.85 L6.58 20.41 L2.59 16.41 L2.15 15.77 L2 15 L2.15 14.23 L2.59 13.59 L12.59 3.59 L13.09 3.22 L13.69 3.02 L14.31 3.02 L14.91 3.22 L15.41 3.59 L21.41 9.59 L21.85 10.23 L22 11 L21.85 11.77 L21.41 12.41 L12.83 21M5.08 11.09 L13.91 19.92", "Undo": "M9 14 L4 9 L9 4M4 9 L14.5 9 L16.2 9.27 L17.73 10.05 L18.95 11.27 L19.73 12.8 L20 14.5 L19.73 16.2 L18.95 17.73 L17.73 18.95 L16.2 19.73 L14.5 20 L11 20", "Redo": "M15 14 L20 9 L15 4M20 9 L9.5 9 L7.8 9.27 L6.27 10.05 L5.05 11.27 L4.27 12.8 L4 14.5 L4.27 16.2 L5.05 17.73 L6.27 18.95 L7.8 19.73 L9.5 20 L13 20", "Clear": "M10 11 L10 17M14 11 L14 17M19 6 L19 20 L18.9 20.62 L18.62 21.18 L18.18 21.62 L17.62 21.9 L17 22 L7 22 L6.38 21.9 L5.82 21.62 L5.38 21.18 L5.1 20.62 L5 20 L5 6M3 6 L21 6M8 6 L8 4 L8.1 3.38 L8.38 2.82 L8.82 2.38 L9.38 2.1 L10 2 L14 2 L14.62 2.1 L15.18 2.38 L15.62 2.82 L15.9 3.38 L16 4 L16 6", "Done": "M20 6 L9 17 L4 12", "Save": "M15.2 3 L15.96 3.16 L16.6 3.6 L20.4 7.4 L20.84 8.04 L21 8.8 L21 19 L20.9 19.62 L20.62 20.18 L20.18 20.62 L19.62 20.9 L19 21 L5 21 L4.38 20.9 L3.82 20.62 L3.38 20.18 L3.1 19.62 L3 19 L3 5 L3.1 4.38 L3.38 3.82 L3.82 3.38 L4.38 3.1 L5 3 L15.2 3M17 21 L17 14 L16.95 13.69 L16.81 13.41 L16.59 13.19 L16.31 13.05 L16 13 L8 13 L7.69 13.05 L7.41 13.19 L7.19 13.41 L7.05 13.69 L7 14 L7 21M7 3 L7 7 L7.05 7.31 L7.19 7.59 L7.41 7.81 L7.69 7.95 L8 8 L15 8", "Prev": "M15 18 L9 12 L15 6", "Next": "M9 18 L15 12 L9 6", "Up": "M5 12 L12 5 L19 12M12 19 L12 5", "Folder": "M20 20 L20.62 19.9 L21.18 19.62 L21.62 19.18 L21.9 18.62 L22 18 L22 8 L21.9 7.38 L21.62 6.82 L21.18 6.38 L20.62 6.1 L20 6 L12.1 6 L11.45 5.9 L10.86 5.58 L10.41 5.1 L9.6 3.9 L9.15 3.42 L8.58 3.11 L7.93 3 L4 3 L3.38 3.1 L2.82 3.38 L2.38 3.82 L2.1 4.38 L2 5 L2 18 L2.1 18.62 L2.38 19.18 L2.82 19.62 L3.38 19.9 L4 20 L20 20", "File": "M6 22 L5.38 21.9 L4.82 21.62 L4.38 21.18 L4.1 20.62 L4 20 L4 4 L4.1 3.38 L4.38 2.82 L4.82 2.38 L5.38 2.1 L6 2 L14 2 L14.92 2.18 L15.7 2.71 L19.29 6.29 L19.82 7.08 L20 8 L20 20 L19.9 20.62 L19.62 21.18 L19.18 21.62 L18.62 21.9 L18 22 L6 22M14 2 L14 7 L14.05 7.31 L14.19 7.59 L14.41 7.81 L14.69 7.95 L15 8 L20 8M10 9 L8 9M16 13 L8 13M16 17 L8 17", "Plus": "M5 12 L19 12M12 5 L12 19", "Shield": "M20 13 L19.96 13.91 L19.84 14.76 L19.65 15.56 L19.39 16.3 L19.06 17 L18.67 17.65 L18.23 18.25 L17.73 18.81 L17.18 19.32 L16.59 19.8 L15.96 20.24 L15.29 20.64 L14.59 21.01 L13.86 21.35 L13.11 21.66 L12.34 21.95 L12 22 L11.67 21.94 L10.9 21.66 L10.14 21.35 L9.41 21.01 L8.71 20.64 L8.04 20.24 L7.41 19.8 L6.82 19.32 L6.27 18.8 L5.77 18.25 L5.33 17.65 L4.94 17 L4.61 16.3 L4.35 15.56 L4.16 14.76 L4.04 13.91 L4 13 L4 6 L4.05 5.69 L4.19 5.41 L4.41 5.19 L4.69 5.05 L5 5 L5.38 4.99 L5.77 4.95 L6.17 4.88 L6.57 4.79 L6.98 4.67 L7.39 4.54 L7.81 4.38 L8.22 4.21 L8.62 4.02 L9.03 3.81 L9.43 3.58 L9.81 3.35 L10.19 3.1 L10.55 2.83 L10.9 2.56 L11.24 2.28 L11.6 2.07 L12 2 L12.4 2.07 L12.76 2.28 L13.1 2.56 L13.45 2.84 L13.81 3.1 L14.19 3.35 L14.58 3.59 L14.98 3.81 L15.38 4.02 L15.79 4.21 L16.2 4.39 L16.61 4.54 L17.02 4.68 L17.43 4.79 L17.83 4.88 L18.23 4.95 L18.62 4.99 L19 5 L19.31 5.05 L19.59 5.19 L19.81 5.41 L19.95 5.69 L20 6 L20 13M9 12 L11 14 L15 10", "Keyboard": "M10 8 L10.01 8M12 12 L12.01 12M14 8 L14.01 8M16 12 L16.01 12M18 8 L18.01 8M6 8 L6.01 8M7 16 L17 16M8 12 L8.01 12M20 4 L20.52 4.07 L21 4.27 L21.41 4.59 L21.73 5 L21.93 5.48 L22 6 L22 18 L21.93 18.52 L21.73 19 L21.41 19.41 L21 19.73 L20.52 19.93 L20 20 L4 20 L3.48 19.93 L3 19.73 L2.59 19.41 L2.27 19 L2.07 18.52 L2 18 L2 6 L2.07 5.48 L2.27 5 L2.59 4.59 L3 4.27 L3.48 4.07 L4 4 L20 4", "Backspace": "M10 5 L9.28 5.13 L8.66 5.52 L2.33 11.26 L2.12 11.52 L2.01 11.83 L2.01 12.16 L2.12 12.48 L2.33 12.74 L8.66 18.48 L9.28 18.87 L10 19 L20 19 L20.62 18.9 L21.18 18.62 L21.62 18.18 L21.9 17.62 L22 17 L22 7 L21.9 6.38 L21.62 5.82 L21.18 5.38 L20.62 5.1 L20 5 L10 5M12 9 L18 15M18 9 L12 15"};
+const ICONS={"Search": "M21 21 L16.66 16.66M19 11 L18.73 13.07 L17.93 15 L16.66 16.66 L15 17.93 L13.07 18.73 L11 19 L8.93 18.73 L7 17.93 L5.34 16.66 L4.07 15 L3.27 13.07 L3 11 L3.27 8.93 L4.07 7 L5.34 5.34 L7 4.07 L8.93 3.27 L11 3 L13.07 3.27 L15 4.07 L16.66 5.34 L17.93 7 L18.73 8.93 L19 11", "Board": "M2 3 L22 3M21 3 L21 14 L20.9 14.62 L20.62 15.18 L20.18 15.62 L19.62 15.9 L19 16 L5 16 L4.38 15.9 L3.82 15.62 L3.38 15.18 L3.1 14.62 L3 14 L3 3M7 21 L12 16 L17 21", "Palette": "M12 22 L8.91 21.51 L6.12 20.09 L3.91 17.88 L2.49 15.09 L2 12 L2.49 8.91 L3.91 6.12 L6.12 3.91 L8.91 2.49 L12 2 L15.09 2.44 L17.88 3.72 L20.09 5.71 L21.51 8.22 L22 11 L21.75 12.54 L21.05 13.94 L19.94 15.04 L18.55 15.76 L17 16 L14.75 16 L14.21 16.09 L13.71 16.34 L13.33 16.73 L13.08 17.22 L13 17.77 L13.09 18.31 L13.35 18.8 L13.65 19.2 L13.91 19.69 L14 20.23 L13.92 20.78 L13.67 21.27 L13.29 21.66 L12.79 21.91 L12.25 22 L12 22M14 6.5 L13.98 6.63 L13.93 6.75 L13.85 6.85 L13.75 6.93 L13.63 6.98 L13.5 7 L13.37 6.98 L13.25 6.93 L13.15 6.85 L13.07 6.75 L13.02 6.63 L13 6.5 L13.02 6.37 L13.07 6.25 L13.15 6.15 L13.25 6.07 L13.37 6.02 L13.5 6 L13.63 6.02 L13.75 6.07 L13.85 6.15 L13.93 6.25 L13.98 6.37 L14 6.5M18 10.5 L17.98 10.63 L17.93 10.75 L17.85 10.85 L17.75 10.93 L17.63 10.98 L17.5 11 L17.37 10.98 L17.25 10.93 L17.15 10.85 L17.07 10.75 L17.02 10.63 L17 10.5 L17.02 10.37 L17.07 10.25 L17.15 10.15 L17.25 10.07 L17.37 10.02 L17.5 10 L17.63 10.02 L17.75 10.07 L17.85 10.15 L17.93 10.25 L17.98 10.37 L18 10.5M7 12.5 L6.98 12.63 L6.93 12.75 L6.85 12.85 L6.75 12.93 L6.63 12.98 L6.5 13 L6.37 12.98 L6.25 12.93 L6.15 12.85 L6.07 12.75 L6.02 12.63 L6 12.5 L6.02 12.37 L6.07 12.25 L6.15 12.15 L6.25 12.07 L6.37 12.02 L6.5 12 L6.63 12.02 L6.75 12.07 L6.85 12.15 L6.93 12.25 L6.98 12.37 L7 12.5M9 7.5 L8.98 7.63 L8.93 7.75 L8.85 7.85 L8.75 7.93 L8.63 7.98 L8.5 8 L8.37 7.98 L8.25 7.93 L8.15 7.85 L8.07 7.75 L8.02 7.63 L8 7.5 L8.02 7.37 L8.07 7.25 L8.15 7.15 L8.25 7.07 L8.37 7.02 L8.5 7 L8.63 7.02 L8.75 7.07 L8.85 7.15 L8.93 7.25 L8.98 7.37 L9 7.5", "Pen": "M21.17 6.81 L21.74 6.01 L21.99 5.07 L21.9 4.09 L21.49 3.2 L20.8 2.51 L19.91 2.1 L18.94 2.01 L17.99 2.26 L17.19 2.83 L3.84 16.17 L3.54 16.56 L3.34 17 L2.02 21.36 L2 21.53 L2.04 21.71 L2.15 21.85 L2.29 21.95 L2.47 22 L2.64 21.98 L7 20.66 L7.44 20.46 L7.83 20.16 L21.17 6.81", "Star": "M11.53 2.29 L11.62 2.16 L11.76 2.06 L11.92 2.01 L12.08 2.01 L12.24 2.06 L12.38 2.16 L12.47 2.29 L14.79 6.97 L15.18 7.53 L15.73 7.93 L16.38 8.13 L21.55 8.89 L21.71 8.94 L21.84 9.04 L21.94 9.17 L21.99 9.33 L21.99 9.5 L21.94 9.66 L21.84 9.79 L18.1 13.43 L17.7 13.98 L17.49 14.63 L17.49 15.31 L18.38 20.45 L18.38 20.62 L18.33 20.78 L18.23 20.92 L18.09 21.02 L17.93 21.07 L17.76 21.07 L17.6 21.01 L12.99 18.58 L12.34 18.37 L11.66 18.37 L11.01 18.58 L6.4 21.01 L6.24 21.06 L6.07 21.07 L5.91 21.01 L5.77 20.91 L5.67 20.78 L5.62 20.62 L5.63 20.45 L6.51 15.31 L6.51 14.63 L6.3 13.98 L5.9 13.43 L2.16 9.79 L2.06 9.66 L2 9.5 L2 9.33 L2.06 9.17 L2.16 9.04 L2.29 8.94 L2.45 8.89 L7.62 8.13 L8.27 7.93 L8.82 7.53 L9.22 6.97 L11.53 2.29", "Save": "M15.2 3 L15.96 3.16 L16.6 3.6 L20.4 7.4 L20.84 8.04 L21 8.8 L21 19 L20.9 19.62 L20.62 20.18 L20.18 20.62 L19.62 20.9 L19 21 L5 21 L4.38 20.9 L3.82 20.62 L3.38 20.18 L3.1 19.62 L3 19 L3 5 L3.1 4.38 L3.38 3.82 L3.82 3.38 L4.38 3.1 L5 3 L15.2 3M17 21 L17 14 L16.95 13.69 L16.81 13.41 L16.59 13.19 L16.31 13.05 L16 13 L8 13 L7.69 13.05 L7.41 13.19 L7.19 13.41 L7.05 13.69 L7 14 L7 21M7 3 L7 7 L7.05 7.31 L7.19 7.59 L7.41 7.81 L7.69 7.95 L8 8 L15 8", "Shield": "M20 13 L19.96 13.91 L19.84 14.76 L19.65 15.56 L19.39 16.3 L19.06 17 L18.67 17.65 L18.23 18.25 L17.73 18.81 L17.18 19.32 L16.59 19.8 L15.96 20.24 L15.29 20.64 L14.59 21.01 L13.86 21.35 L13.11 21.66 L12.34 21.95 L12 22 L11.67 21.94 L10.9 21.66 L10.14 21.35 L9.41 21.01 L8.71 20.64 L8.04 20.24 L7.41 19.8 L6.82 19.32 L6.27 18.8 L5.77 18.25 L5.33 17.65 L4.94 17 L4.61 16.3 L4.35 15.56 L4.16 14.76 L4.04 13.91 L4 13 L4 6 L4.05 5.69 L4.19 5.41 L4.41 5.19 L4.69 5.05 L5 5 L5.38 4.99 L5.77 4.95 L6.17 4.88 L6.57 4.79 L6.98 4.67 L7.39 4.54 L7.81 4.38 L8.22 4.21 L8.62 4.02 L9.03 3.81 L9.43 3.58 L9.81 3.35 L10.19 3.1 L10.55 2.83 L10.9 2.56 L11.24 2.28 L11.6 2.07 L12 2 L12.4 2.07 L12.76 2.28 L13.1 2.56 L13.45 2.84 L13.81 3.1 L14.19 3.35 L14.58 3.59 L14.98 3.81 L15.38 4.02 L15.79 4.21 L16.2 4.39 L16.61 4.54 L17.02 4.68 L17.43 4.79 L17.83 4.88 L18.23 4.95 L18.62 4.99 L19 5 L19.31 5.05 L19.59 5.19 L19.81 5.41 L19.95 5.69 L20 6 L20 13M9 12 L11 14 L15 10", "FitPage": "M3 7 L3 5 L3.1 4.38 L3.38 3.82 L3.82 3.38 L4.38 3.1 L5 3 L7 3M17 3 L19 3 L19.62 3.1 L20.18 3.38 L20.62 3.82 L20.9 4.38 L21 5 L21 7M21 17 L21 19 L20.9 19.62 L20.62 20.18 L20.18 20.62 L19.62 20.9 L19 21 L17 21M7 21 L5 21 L4.38 20.9 L3.82 20.62 L3.38 20.18 L3.1 19.62 L3 19 L3 17"};
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],root=document.documentElement;
-const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
-$$('[data-i]').forEach(e=>e.innerHTML=icon(e.dataset.i));
-const store={get(){try{return localStorage.getItem('theme')}catch{return null}},set(v){try{localStorage.setItem('theme',v)}catch{}}};
-
-/* themes */
+$$('[data-i]').forEach(e=>e.innerHTML=`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[e.dataset.i]}"/></svg>`);
+$$('span[data-i]').forEach(e=>e.style.display='flex');
 const THEMES=['light','dark','sepia','midnight'];
-function theme(t){root.dataset.theme=t;store.set(t);$$('.th').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));draw()}
-$$('.th').forEach(b=>b.onclick=()=>theme(b.dataset.t));
+function theme(t){root.dataset.theme=t;try{localStorage.setItem('theme',t)}catch{}}
+let saved;try{saved=localStorage.getItem('theme')}catch{}
+theme(THEMES.includes(saved)?saved:matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
 $('#themeBtn').onclick=()=>theme(THEMES[(THEMES.indexOf(root.dataset.theme)+1)%4]);
 
 /* touch glow: glass lights from under the finger */
@@ -306,99 +157,8 @@ if(navigator.userAgentData?.brands.some(b=>b.brand==='Chromium')){
   new ResizeObserver(make).observe(el)});
 }
 
-/* demo board */
-const cv=$('#board'),cx=cv.getContext('2d');
-const PALETTE=['#000000','#dc2626','#f97316','#facc15','#16a34a','#2563eb','#9333ea','#787878'];
-let tool='Pen',color='#dc2626',size=1,zoom=1,strokes=[],redo=[],cur=null,pdf=false,page=1;
-function draw(){
- const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;if(!r.width)return;
- if(cv.width!==Math.round(r.width*d)||cv.height!==Math.round(r.height*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
- const st=getComputedStyle(root),v=n=>st.getPropertyValue(n).trim();
- cx.setTransform(d,0,0,d,0,0);cx.fillStyle=v('--canvas');cx.fillRect(0,0,r.width,r.height);
- cx.save();cx.scale(zoom,zoom);
- const W=r.width/zoom,H=r.height/zoom;
- if(pdf){const w=Math.min(420,W-32),x=(W-w)/2;cx.fillStyle=v('--paper');cx.shadowColor='rgba(0,0,0,.2)';cx.shadowBlur=14;cx.fillRect(x,72,w,w*1.41);cx.shadowBlur=0;
-  cx.fillStyle='#21201C';cx.font='600 20px Outfit,sans-serif';cx.textAlign='left';cx.fillText(`Waves · page ${page}`,x+24,120);
-  cx.fillStyle='#cfccc4';for(let i=0;i<14;i++)cx.fillRect(x+24,144+i*26,(w-48)*[1,.92,.97,.7][i%4],8)}
- else{const dark=['dark','midnight'].includes(root.dataset.theme);cx.fillStyle=dark?'rgba(255,255,255,.12)':'rgba(0,0,0,.14)';
-  for(let y=24;y<H;y+=48)for(let x=24;x<W;x+=48){cx.beginPath();cx.arc(x,y,1.2,0,7);cx.fill()}}
- [...strokes,cur].forEach(s=>s&&paint(s));
- cx.restore();
-}
-function paint(s){
- const p=s.p,a=p[0],b=p[p.length-1];cx.save();
- cx.strokeStyle=s.c;cx.lineCap=cx.lineJoin='round';cx.lineWidth=[2,4,8][s.s]*(s.t==='Marker'?2.2:s.t==='Highlighter'?5:1);
- if(s.t==='Highlighter')cx.globalAlpha=.35;cx.beginPath();
- const x=Math.min(a[0],b[0]),y=Math.min(a[1],b[1]),w=Math.abs(b[0]-a[0]),h=Math.abs(b[1]-a[1]),mx=x+w/2,my=y+h/2;
- const poly=q=>{q.forEach((pt,i)=>i?cx.lineTo(...pt):cx.moveTo(...pt));cx.closePath()};
- if(s.t==='Line'){cx.moveTo(...a);cx.lineTo(...b)}
- else if(s.t==='Arrow'){const g=Math.atan2(b[1]-a[1],b[0]-a[0]);cx.moveTo(...a);cx.lineTo(...b);for(const k of[-.5,.5]){cx.moveTo(...b);cx.lineTo(b[0]-16*Math.cos(g+k),b[1]-16*Math.sin(g+k))}}
- else if(s.t==='Rectangle')cx.rect(x,y,w,h);
- else if(s.t==='Circle')cx.arc(mx,my,Math.max(w,h)/2,0,7);
- else if(s.t==='Triangle')poly([[mx,y],[x+w,y+h],[x,y+h]]);
- else if(s.t==='Diamond')poly([[mx,y],[x+w,my],[mx,y+h],[x,my]]);
- else if(['Star','Heart','Cloud'].includes(s.t)){const m=new DOMMatrix().translate(x,y).scale(Math.max(w,1)/24,Math.max(h,1)/24),q=new Path2D();q.addPath(new Path2D(ICONS[s.t]),m);cx.stroke(q);cx.restore();return}
- else{cx.moveTo(...a);p.forEach(pt=>cx.lineTo(...pt))}
- cx.stroke();cx.restore();
-}
-const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/zoom,(e.clientY-r.top)/zoom]};
-const history=()=>{$('#undo').disabled=!strokes.length;$('#redo').disabled=!redo.length;$('#hint').hidden=!!strokes.length||pdf};
-cv.onpointerdown=e=>{closeCards();$('#pad').hidden=true;cv.setPointerCapture(e.pointerId);
- if(tool==='Eraser'){cur={erase:true,p:[]};erase(pos(e));return}
- cur={t:tool,c:color,s:size,p:[pos(e)]};$('#hint').hidden=true;draw()};
-cv.onpointermove=e=>{if(!cur)return;if(cur.erase)return erase(pos(e));cur.p.push(pos(e));draw()};
-cv.onpointerup=cv.onpointercancel=()=>{if(cur&&!cur.erase){strokes.push(cur);redo=[]}cur=null;history();draw()};
-function erase([x,y]){const n=strokes.length;strokes=strokes.filter(s=>{
- if(!['Pen','Marker','Highlighter'].includes(s.t)){const a=s.p[0],b=s.p.at(-1);return !(x>Math.min(a[0],b[0])-10&&x<Math.max(a[0],b[0])+10&&y>Math.min(a[1],b[1])-10&&y<Math.max(a[1],b[1])+10)}
- return !s.p.some(q=>Math.hypot(q[0]-x,q[1]-y)<16)});if(n!==strokes.length){redo=[];history();draw()}}
-$('#undo').onclick=()=>{if(strokes.length)redo.push(strokes.pop());history();draw()};
-$('#redo').onclick=()=>{if(redo.length)strokes.push(redo.pop());history();draw()};
-new ResizeObserver(draw).observe(cv);
-
-/* ink card */
-function chips(){
- const mk=(box,list)=>{const el=$(box);el.innerHTML='';list.forEach(t=>{const b=document.createElement('button');b.className='b'+(t===tool?' on':'');b.innerHTML=icon(t);b.title=b.ariaLabel=t;b.onclick=()=>{tool=t;chips()};el.append(b)})};
- mk('#draw',['Pen','Marker','Highlighter','Eraser']);mk('#shapes',['Line','Arrow','Rectangle','Circle','Triangle','Diamond','Star','Heart','Cloud']);
- $('#colors').innerHTML='';PALETTE.forEach(c=>{const b=document.createElement('button');b.className='sw'+(c===color?' on':'');b.style.background=c;b.ariaLabel='Colour '+c;b.onclick=()=>{color=c;chips()};$('#colors').append(b)});
- $('#sizes').innerHTML='';[6,11,18].forEach((n,i)=>{const b=document.createElement('button');b.className='b'+(i===size?' on':'');b.ariaLabel=['Small','Medium','Large'][i];b.innerHTML=`<span class="dot" style="width:${n}px;height:${n}px"></span>`;b.onclick=()=>{size=i;chips()};$('#sizes').append(b)});
- $('#app').style.setProperty('--ink',color);
-}
-chips();
-function closeCards(){$('#zoomCard').hidden=$('#moreCard').hidden=true}
-const toggle=id=>{const el=$(id),was=el.hidden;closeCards();el.hidden=!was};
-$('#zoomv').onclick=()=>toggle('#zoomCard');$('#more').onclick=()=>toggle('#moreCard');
-$('#penBtn').onclick=()=>{$('#inkCard').hidden=!$('#inkCard').hidden;$('#pad').hidden=true};
-$('#done').onclick=()=>$('#inkCard').hidden=true;
-$$('[data-z]').forEach(b=>b.onclick=()=>{const k=b.dataset.z,r=cv.getBoundingClientRect(),w=Math.min(420,r.width-32),wide=(r.width-32)/w;
- if(k.length>3&&k!=='one'&&!pdf)surface(true);
- zoom=k==='one'?1:k==='width'?wide:k==='page'?Math.min(wide,(r.height-16)/(72+w*1.41)):zoom*(k==='in'?1.25:.8);
- zoom=Math.min(6,Math.max(.1,zoom));$('#zoomv').textContent=Math.round(zoom*100)+'%';draw()});
-function surface(p){pdf=p;$$('[data-s]').forEach(b=>b.classList.toggle('on',(b.dataset.s==='pdf')===p));strokes=[];redo=[];history();draw()}
-$$('[data-s]').forEach(b=>b.onclick=()=>surface(b.dataset.s==='pdf'));
-$('#bOpen').onclick=()=>{closeCards();surface(true)};
-$('#bFind').onclick=()=>$('#arabic').scrollIntoView();
-$$('[data-a]').forEach(c=>c.onchange=()=>root.classList.toggle(c.dataset.a,c.checked));
-
-/* page dial and keypad */
-let typed='';
-const pad=$('#pad'),out=document.createElement('output');pad.append(out);
-['1','2','3','4','5','6','7','8','9','⌫','0','Go'].forEach(k=>{const b=document.createElement('button');b.textContent=k;b.onclick=()=>{
- if(k==='Go'){const n=+typed;if(n>=1&&n<=24){page=n;$('#dial').innerHTML=`${n} <span>/ 24</span>`;pad.hidden=true;surface(true)}else{typed='';out.textContent='1 to 24'}return}
- typed=k==='⌫'?typed.slice(0,-1):(typed+k).slice(0,2);out.textContent=typed||'Page'};pad.append(b)});
-$('#dial').onclick=()=>{pad.hidden=!pad.hidden;typed='';out.textContent='Page';$('#inkCard').hidden=true};
-
-/* Arabic-aware find */
-function fold(s){let t='',map=[];[...s].forEach((ch,i)=>{for(let c of ch.normalize('NFKD').toLowerCase()){
- if(/[\u064B-\u065F\u0670\u0640\u0300-\u036F]/.test(c))continue;const n=c.charCodeAt(0);if(n>=0x660&&n<=0x669)c=String(n-0x660);t+=c;map.push(i)}});return{t,map}}
-const lines=$$('#hits li').map(li=>[li,li.textContent]);
-function find(){const q=fold($('#q').value.trim()).t;lines.forEach(([li,s])=>{const f=fold(s),at=q?f.t.indexOf(q):-1;li.textContent=s;li.classList.toggle('miss',!!q&&at<0);
- if(at<0)return;const ch=[...s],from=f.map[at];let to=f.map[at+q.length-1]+1;while(to<ch.length&&!fold(ch[to]).t)to++;
- const m=document.createElement('mark');m.textContent=ch.slice(from,to).join('');li.replaceChildren(ch.slice(0,from).join(''),m,ch.slice(to).join(''))})}
-$('#q').oninput=find;$$('.words button').forEach(b=>b.onclick=()=>{$('#q').value=b.textContent;find()});find();
-
-theme(THEMES.includes(store.get())?store.get():matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
 const get=u=>fetch('https://api.github.com/repos/Disortion/butterpdf'+u).then(r=>r.ok?r.json():Promise.reject());
-get('').then(d=>$('#stars').textContent='· '+d.stargazers_count).catch(()=>{});
+get('').then(d=>$('#stars').textContent=' · '+d.stargazers_count).catch(()=>{});
 get('/releases/latest').then(d=>$('#ver').textContent=d.tag_name).catch(()=>{});
 </script>
 </body>
