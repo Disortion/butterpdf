@@ -33,6 +33,8 @@ const ZOOM_W: f32 = 64.0;
 const WIDTH: f32 = 2.0 * PAD_X + 5.0 * BTN + ZOOM_W + 5.0 * GAP;
 /// Distance from the top edge of the screen.
 const TOP: f32 = 10.0;
+/// How much room the pill takes at the top: what sits under it starts here.
+pub const CLEAR: f32 = TOP + HEIGHT + 10.0;
 /// The card under the pill.
 const CARD_PAD: f32 = 14.0;
 const ROW_H: f32 = 46.0;

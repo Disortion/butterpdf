@@ -16,10 +16,25 @@ use egui::{vec2, Align2, Color32, Rect, Sense};
 use crate::ui::font as uifont;
 use crate::ui::icons::{self, Icon};
 use crate::ui::segmented::glide;
-use crate::ui::theme::{Theme, TAB_BAR_HEIGHT};
+use crate::ui::theme::Theme;
 
 // Tab metadata and actions are shared with the classic interface.
 pub use crate::ui::tabs::{TabAction, TabInfo};
+
+/// Height of the strip, and of the chips in it.
+pub const HEIGHT: f32 = 58.0;
+const CHIP_H: f32 = 44.0;
+/// Corner radius of a tab: squared off, not a capsule.
+const RADIUS: f32 = 10.0;
+
+/// The colour of the tab in front.
+fn front(theme: &Theme) -> Color32 {
+    if theme.mode.is_dark() {
+        Color32::from_rgb(10, 132, 255)
+    } else {
+        Color32::from_rgb(0, 112, 245)
+    }
+}
 
 /// Draw the tab strip. Returns the action, if any, that the user's clicks
 /// (or middle-clicks) asked for. The app's panel frame provides the
@@ -31,38 +46,35 @@ pub fn show(
     active: usize,
 ) -> Option<TabAction> {
     let mut action = None;
-    let plus_w = 44.0;
-    ui.set_min_height(TAB_BAR_HEIGHT);
+    let plus_w = 52.0;
+    ui.set_min_height(HEIGHT);
     ui.horizontal_centered(|ui| {
-        ui.spacing_mut().item_spacing = vec2(2.0, 0.0);
+        ui.spacing_mut().item_spacing = vec2(6.0, 0.0);
         // Tabs share the width and shrink as more open (Edge
         // behaviour); past the 72 px floor the row scrolls
         // instead of crowding.
         let n = tabs.len().max(1) as f32;
         let avail = (ui.available_width() - plus_w).max(72.0);
-        let tab_w = (avail / n).clamp(72.0, 240.0);
+        let tab_w = ((avail - (n - 1.0) * 6.0) / n).clamp(128.0, 280.0);
         egui::ScrollArea::horizontal()
             .id_salt("doc-tabs")
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
             .auto_shrink([false, false])
             .max_width(avail)
             .show(ui, |ui| {
-                // The pill track and its thumb are painted behind the chips:
-                // reserve their place in the paint order, fill it once the
-                // chips have said where they are.
-                let track_slot = ui.painter().add(egui::Shape::Noop);
+                // The thumb is painted behind the chips: reserve its place
+                // in the paint order, fill it once the chips have said
+                // where they are.
                 let thumb_slot = ui.painter().add(egui::Shape::Noop);
                 let mut first: Option<Rect> = None;
-                let mut last: Option<Rect> = None;
                 for (i, tab) in tabs.iter().enumerate() {
                     let (a, rect) = tab_chip(ui, theme, tab, i, i == active, tab_w);
                     if a.is_some() {
                         action = a;
                     }
                     first = first.or(Some(rect));
-                    last = Some(rect);
                 }
-                if let (Some(f), Some(l)) = (first, last) {
+                if let Some(f) = first {
                     let step = tab_w + ui.spacing().item_spacing.x;
                     let ctx = ui.ctx().clone();
                     let n_tabs = tabs.len();
@@ -106,29 +118,27 @@ pub fn show(
                         f32::from(dragging),
                         0.14,
                     );
-                    let track = Rect::from_min_max(f.min, l.max);
                     let thumb = Rect::from_min_size(
                         egui::pos2(f.left() + t * step, f.top()),
                         vec2(tab_w, f.height()),
-                    )
-                    .shrink(3.0);
+                    );
                     ctx.data_mut(|d| {
                         d.insert_temp(
                             thumb_id,
                             Rect::from_min_max(
                                 thumb.min,
-                                egui::pos2(thumb.max.x - 34.0, thumb.max.y),
+                                egui::pos2(thumb.max.x - 40.0, thumb.max.y),
                             ),
                         )
                     });
-                    let track_shape =
-                        butterglass::shape(ui, track, &super::lens::track_style(theme));
-                    ui.painter().set(track_slot, track_shape);
-                    let thumb_shape = super::lens::thumb_shape(ui, theme, thumb, held, 0.12);
-                    ui.painter().set(thumb_slot, thumb_shape);
-                    // ...and over the label: the tab's name lies under it.
+                    // A solid block of colour, with the glass's rim light
+                    // over it so it still reads as part of the glass.
                     let over = super::lens::lifted(thumb, held, 0.12);
-                    super::lens::cover(ui, over, over.height() / 2.0, theme, 1.0);
+                    ui.painter().set(
+                        thumb_slot,
+                        egui::Shape::rect_filled(over, RADIUS, front(theme)),
+                    );
+                    super::lens::rim(ui, over, RADIUS, theme);
                 }
             });
         // The + chip sits after the scroll area, pinned to the
@@ -156,11 +166,11 @@ fn tab_chip(
     is_active: bool,
     w: f32,
 ) -> (Option<TabAction>, Rect) {
-    let h = TAB_BAR_HEIGHT - 10.0;
+    let h = CHIP_H;
     let (rect, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
     let close_rect = Rect::from_center_size(
-        egui::pos2(rect.right() - 17.0, rect.center().y),
-        vec2(28.0, h),
+        egui::pos2(rect.right() - 21.0, rect.center().y),
+        vec2(38.0, h),
     );
     let close = ui.interact(
         close_rect,
@@ -169,21 +179,22 @@ fn tab_chip(
     );
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
-        // The thumb under the active tab is painted by `show`; a tab the
-        // pointer is over (not the active one) gets a faint pill.
+        // The thumb under the active tab is painted by `show`; the others
+        // sit on a soft block and gain glass under the pointer.
         if !is_active {
-            super::lens::highlight(ui, &resp, rect.shrink(3.0), h / 2.0 - 3.0, theme, None);
+            p.rect_filled(rect, RADIUS, theme.bar_text.gamma_multiply(0.09));
+            super::lens::highlight(ui, &resp, rect, RADIUS, theme, None);
         }
 
         // File icon (muted while the tab is still loading).
-        let icon_c = egui::pos2(rect.left() + 18.0, rect.center().y);
+        let icon_c = egui::pos2(rect.left() + 21.0, rect.center().y);
         let icon_col = if is_active {
-            theme.bar_text
+            Color32::WHITE
         } else {
             theme.bar_text_muted
         }
         .gamma_multiply(if tab.loading { 0.5 } else { 1.0 });
-        icons::paint(ui, Icon::File, icon_c, 8.5, icon_col);
+        icons::paint(ui, Icon::File, icon_c, 10.0, icon_col);
 
         // Name, ellipsised to whatever the close chip leaves.
         let label = if tab.loading {
@@ -191,12 +202,12 @@ fn tab_chip(
         } else {
             tab.label.clone()
         };
-        let text_x0 = rect.left() + 36.0;
+        let text_x0 = rect.left() + 40.0;
         let max_w = (close_rect.left() - text_x0 - (if tab.dirty { 14.0 } else { 6.0 })).max(16.0);
         let font = if is_active {
-            egui::FontId::new(13.5, uifont::semibold())
+            egui::FontId::new(16.0, uifont::semibold())
         } else {
-            egui::FontId::proportional(13.5)
+            egui::FontId::proportional(16.0)
         };
         let shown = ellipsize(ui.painter(), &label, &font, max_w);
         ui.painter().text(
@@ -205,9 +216,9 @@ fn tab_chip(
             shown,
             font,
             if is_active {
-                theme.accent
+                Color32::WHITE
             } else {
-                theme.bar_text_muted
+                theme.bar_text
             },
         );
 
@@ -215,18 +226,24 @@ fn tab_chip(
         if tab.dirty {
             p.circle_filled(
                 egui::pos2(close_rect.left() - 7.0, rect.center().y),
-                2.5,
-                theme.accent,
+                3.0,
+                if is_active {
+                    Color32::WHITE
+                } else {
+                    front(theme)
+                },
             );
         }
 
         // Close chip: an X that tints on hover.
-        let x_col = if close.hovered() || close.is_pointer_button_down_on() {
+        let x_col = if is_active {
+            Color32::WHITE
+        } else if close.hovered() || close.is_pointer_button_down_on() {
             theme.bar_text
         } else {
             theme.bar_text_muted
         };
-        icons::paint(ui, Icon::Close, close_rect.center(), 6.5, x_col);
+        icons::paint(ui, Icon::Close, close_rect.center(), 8.0, x_col);
     }
 
     let action = if close.clicked() || resp.middle_clicked() {
@@ -241,15 +258,15 @@ fn tab_chip(
 
 /// The `+` chip: open another PDF in its own tab.
 fn new_tab_button(ui: &mut egui::Ui, theme: &Theme) -> bool {
-    let (rect, resp) = ui.allocate_exact_size(vec2(40.0, TAB_BAR_HEIGHT - 10.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(46.0, CHIP_H), Sense::click());
     if ui.is_rect_visible(rect) {
         let hot = resp.hovered() || resp.is_pointer_button_down_on();
-        super::lens::highlight(ui, &resp, rect, 14.0, theme, None);
+        super::lens::highlight(ui, &resp, rect, RADIUS, theme, None);
         icons::paint(
             ui,
             Icon::Plus,
             rect.center(),
-            9.0,
+            11.0,
             if hot {
                 theme.bar_text
             } else {

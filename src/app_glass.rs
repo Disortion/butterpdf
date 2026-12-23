@@ -955,16 +955,32 @@ impl GlassApp {
                         dirty: t.viewer.has_unsaved_ink(),
                     })
                     .collect();
+                // The tabs sit under the floating pill: leave it room at
+                // the top while it is out.
+                let lead = crate::ui_glass::toolpill::CLEAR
+                    * ctx.animate_bool_with_time(
+                        egui::Id::unique("tabbar-lead"),
+                        self.pill_rect.is_some(),
+                        0.2,
+                    );
                 egui::Panel::top("tabbar-panel")
-                    .exact_size(crate::ui::theme::TAB_BAR_HEIGHT)
-                    .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(6, 0)))
+                    .exact_size(lead + crate::ui_glass::tabs::HEIGHT)
+                    .frame(egui::Frame::new())
                     .show(ui, |ui| {
-                        // The strip itself: one bar of liquid glass the
-                        // chips sit on.
-                        let strip = ui.max_rect();
-                        butterglass::paint_glass(ui, strip, &crate::ui_glass::sheet(&self.theme));
+                        // The strip itself: one square-edged bar of liquid
+                        // glass, edge to edge, the tabs sit on.
+                        let mut strip = ui.max_rect();
+                        strip.min.y += lead;
+                        butterglass::paint_glass(
+                            ui,
+                            strip,
+                            &crate::ui_glass::sheet(&self.theme).with_corner_radius(0.0),
+                        );
+                        let mut row = ui.new_child(
+                            egui::UiBuilder::new().max_rect(strip.shrink2(egui::vec2(8.0, 0.0))),
+                        );
                         if let Some(a) =
-                            crate::ui_glass::tabs::show(ui, &self.theme, &infos, self.active)
+                            crate::ui_glass::tabs::show(&mut row, &self.theme, &infos, self.active)
                         {
                             match a {
                                 crate::ui::tabs::TabAction::Activate(i) => self.activate_tab(i),
@@ -1195,7 +1211,7 @@ impl GlassApp {
                 crate::ui_glass::transition(&ctx, canvas_rect, screen_key, self.theme.canvas_bg);
                 // Content that scrolls under the pill dissolves into the
                 // page colour instead of being cut off at the glass.
-                if on_page && !chrome_hidden {
+                if on_page && !chrome_hidden && self.tabs.len() <= 1 {
                     crate::ui_glass::scroll_edge(&ctx, canvas_rect, 104.0, self.theme.canvas_bg);
                 }
                 // Small glass adapts to what is behind it.
@@ -1213,7 +1229,7 @@ impl GlassApp {
                     &ctx,
                     pill_theme,
                     !chrome_hidden,
-                    canvas_rect.top(),
+                    0.0,
                     crate::ui::toolpill::PillView {
                         title: &title,
                         st: crate::ui::toolbar::TopState {
