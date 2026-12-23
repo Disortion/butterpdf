@@ -1213,6 +1213,7 @@ impl GlassApp {
                     &ctx,
                     pill_theme,
                     !chrome_hidden,
+                    canvas_rect.top(),
                     crate::ui::toolpill::PillView {
                         title: &title,
                         st: crate::ui::toolbar::TopState {
