@@ -287,7 +287,7 @@ dependencies = [
 
 [[package]]
 name = "butterpdf"
-version = "10.4.0"
+version = "10.5.0"
 dependencies = [
  "android-activity",
  "android_logger",

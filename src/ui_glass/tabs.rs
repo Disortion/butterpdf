@@ -21,19 +21,51 @@ use crate::ui::theme::Theme;
 // Tab metadata and actions are shared with the classic interface.
 pub use crate::ui::tabs::{TabAction, TabInfo};
 
-/// Height of the strip, and of the chips in it.
-pub const HEIGHT: f32 = 58.0;
+/// Height of the floating strip, and of the chips in it.
+pub const HEIGHT: f32 = 56.0;
 const CHIP_H: f32 = 44.0;
-/// Corner radius of a tab: squared off, not a capsule.
-const RADIUS: f32 = 10.0;
+/// Tabs are as round as the strip they sit in.
+const RADIUS: f32 = CHIP_H / 2.0;
 
-/// The colour of the tab in front.
-fn front(theme: &Theme) -> Color32 {
-    if theme.mode.is_dark() {
-        Color32::from_rgb(10, 132, 255)
+/// The tab strip as a second floating pill under the tool pill: the same
+/// liquid glass, the same colours. `presence` 0..=1 slides it in and out
+/// with the pill. Returns where it is and what was asked.
+pub fn floating(
+    ctx: &egui::Context,
+    theme: &Theme,
+    tabs: &[TabInfo],
+    active: usize,
+    presence: f32,
+) -> (Rect, Option<TabAction>) {
+    let screen = ctx.input(|i| i.content_rect());
+    let top = super::toolpill::CLEAR;
+    let slide = -(1.0 - presence) * (top + HEIGHT + 24.0);
+    let room = screen.width() - 24.0;
+    // As wide as its tabs need, never narrower than the tool pill.
+    let width = (tabs.len() as f32 * 160.0 + 64.0).max(290.0).min(room);
+    // Lined up with the tool pill: in the corner on wide screens, centred
+    // on phones.
+    let corner = screen.width() > screen.height() || screen.width() >= 700.0;
+    let x = if corner {
+        screen.left() + 12.0
     } else {
-        Color32::from_rgb(0, 112, 245)
-    }
+        screen.center().x - width / 2.0
+    };
+    let strip = Rect::from_min_size(egui::pos2(x, top + slide), vec2(width, HEIGHT));
+    let mut action = None;
+    egui::Area::new(egui::Id::unique("doc-tabs-float"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(strip.min)
+        .constrain(false)
+        .show(ctx, |ui| {
+            ui.set_opacity(presence.clamp(0.0, 1.0));
+            ui.allocate_rect(strip, Sense::hover());
+            butterglass::paint_glass(ui, strip, &super::chrome(theme).capsule());
+            let mut row =
+                ui.new_child(egui::UiBuilder::new().max_rect(strip.shrink2(vec2(6.0, 0.0))));
+            action = show(&mut row, theme, tabs, active);
+        });
+    (strip, action)
 }
 
 /// Draw the tab strip. Returns the action, if any, that the user's clicks
@@ -131,14 +163,12 @@ pub fn show(
                             ),
                         )
                     });
-                    // A solid block of colour, with the glass's rim light
-                    // over it so it still reads as part of the glass.
+                    // The selected tab wears the same lozenge of glass as a
+                    // selected button on the pill, over its name.
+                    let thumb_shape = super::lens::thumb_shape(ui, theme, thumb, held, 0.12);
+                    ui.painter().set(thumb_slot, thumb_shape);
                     let over = super::lens::lifted(thumb, held, 0.12);
-                    ui.painter().set(
-                        thumb_slot,
-                        egui::Shape::rect_filled(over, RADIUS, front(theme)),
-                    );
-                    super::lens::rim(ui, over, RADIUS, theme);
+                    super::lens::cover(ui, over, over.height() / 2.0, theme, 1.0);
                 }
             });
         // The + chip sits after the scroll area, pinned to the
@@ -147,13 +177,6 @@ pub fn show(
             action = Some(TabAction::NewTab);
         }
     });
-    // A hairline under the strip separates it from the canvas.
-    let clip = ui.painter().clip_rect();
-    let hairline = Rect::from_min_max(
-        egui::pos2(clip.left(), clip.bottom() - 1.0),
-        egui::pos2(clip.right(), clip.bottom()),
-    );
-    ui.painter().rect_filled(hairline, 0.0, theme.hairline);
     action
 }
 
@@ -180,16 +203,15 @@ fn tab_chip(
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
         // The thumb under the active tab is painted by `show`; the others
-        // sit on a soft block and gain glass under the pointer.
+        // are bare on the glass and gain a drop of it under the pointer.
         if !is_active {
-            p.rect_filled(rect, RADIUS, theme.bar_text.gamma_multiply(0.09));
             super::lens::highlight(ui, &resp, rect, RADIUS, theme, None);
         }
 
         // File icon (muted while the tab is still loading).
         let icon_c = egui::pos2(rect.left() + 21.0, rect.center().y);
         let icon_col = if is_active {
-            Color32::WHITE
+            theme.accent
         } else {
             theme.bar_text_muted
         }
@@ -216,7 +238,7 @@ fn tab_chip(
             shown,
             font,
             if is_active {
-                Color32::WHITE
+                theme.accent
             } else {
                 theme.bar_text
             },
@@ -227,17 +249,13 @@ fn tab_chip(
             p.circle_filled(
                 egui::pos2(close_rect.left() - 7.0, rect.center().y),
                 3.0,
-                if is_active {
-                    Color32::WHITE
-                } else {
-                    front(theme)
-                },
+                theme.accent,
             );
         }
 
         // Close chip: an X that tints on hover.
         let x_col = if is_active {
-            Color32::WHITE
+            theme.accent
         } else if close.hovered() || close.is_pointer_button_down_on() {
             theme.bar_text
         } else {
