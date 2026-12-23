@@ -268,7 +268,8 @@ def push_smoke_pdf() -> None:
 def main() -> int:
     print("== 1. the classic interface starts ==")
     adb("logcat", "-c")
-    shell(f"am start -n {ACTIVITY}")
+    # Glass is the default interface; ask for classic by name.
+    shell(f"am start -n {ACTIVITY} --es ui classic")
     sleep(8)
     require(bool(pidof()), "classic: the process is up")
     require("android_main" in logcat(), "classic: android_main ran")

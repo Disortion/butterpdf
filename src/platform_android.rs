@@ -98,9 +98,13 @@ fn android_main(app: android_activity::AndroidApp) {
     // runs before `app` moves into eframe's options.
     #[cfg(feature = "glass")]
     {
-        if crate::ui_mode::saved() == crate::ui_mode::UiMode::Glass
-            || launch_extra(&app).as_deref() == Some("glass")
-        {
+        let asked = launch_extra(&app);
+        let glass = match asked.as_deref() {
+            Some("classic") => false,
+            Some("glass") => true,
+            _ => crate::ui_mode::saved() == crate::ui_mode::UiMode::Glass,
+        };
+        if glass {
             // Liquid glass is a wgpu paint callback: this activity runs
             // on the wgpu renderer (Vulkan). If it cannot start, fall
             // through to the classic interface below, which needs only
@@ -129,7 +133,16 @@ fn android_main(app: android_activity::AndroidApp) {
                     }
                     return;
                 }
-                Err(e) => log::error!("the glass interface could not start: {e}"),
+                Err(e) => {
+                    // Glass is the default, so a device that cannot run it
+                    // must end up in the classic interface by itself. The
+                    // event loop may already be spent in this process:
+                    // remember the choice and come back up fresh.
+                    log::error!("the glass interface could not start: {e}");
+                    crate::ui_mode::save(crate::ui_mode::UiMode::Classic);
+                    request_restart();
+                    restart_if_requested();
+                }
             }
         }
     }
