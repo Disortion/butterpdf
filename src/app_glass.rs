@@ -1796,7 +1796,17 @@ fn empty_state(
     twin: bool,
 ) -> Option<EmptyAction> {
     let area = ui.max_rect();
-    ambient(ui.painter(), area, theme);
+    // The ground drifts and the mark floats; still under Reduce Motion.
+    // Thirty frames a second is plenty for a slow drift.
+    let still = butterglass::accessibility(ui.ctx()).reduce_motion;
+    let clock = if still {
+        0.0
+    } else {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(33));
+        ui.input(|i| i.time) as f32
+    };
+    ambient(ui.painter(), area, theme, clock);
     // The glass refracts what the off-screen pass draws: the background
     // only, or every control would show a ghost of itself.
     if twin {
@@ -1815,14 +1825,18 @@ fn empty_state(
         };
         84.0 + 18.0 + 46.0 + 24.0 + 24.0 + 52.0 + recent_h
     };
-    let t = crate::ui_glass::ease_out(crate::ui_glass::opening(ui.ctx(), "start-page", 0.5));
-    let top = area.top() + ((area.height() - stack) * 0.5).max(72.0) + (1.0 - t) * 18.0;
+    // The pieces arrive one after another, each rising into place.
+    let elapsed = crate::ui_glass::opening(ui.ctx(), "start-page", 1.2) * 1.2;
+    let stage = |n: f32| crate::ui_glass::ease_out(((elapsed - n * 0.09) / 0.55).clamp(0.0, 1.0));
+    let t = stage(0.0);
+    let top = area.top() + ((area.height() - stack) * 0.5).max(72.0);
     let column_rect = egui::Rect::from_min_size(
         egui::pos2(area.center().x - column / 2.0, top),
         egui::vec2(column, (area.bottom() - top).max(200.0)),
     );
     ui.scope_builder(egui::UiBuilder::new().max_rect(column_rect), |ui| {
         ui.set_opacity(t);
+        let rise = |s: f32| egui::vec2(0.0, (1.0 - s) * 22.0);
         ui.vertical_centered(|ui| {
             if let Some(name) = opening {
                 ui.add(egui::Spinner::new().size(32.0).color(theme.accent));
@@ -1834,23 +1848,44 @@ fn empty_state(
                 );
                 return;
             }
-            // A drop of glass with the app's mark under it.
-            let (badge, _) = ui.allocate_exact_size(egui::vec2(84.0, 84.0), egui::Sense::hover());
+            // A drop of glass with the app's mark under it: press it to
+            // open a file.
+            let (slot, resp) = ui.allocate_exact_size(egui::vec2(84.0, 84.0), egui::Sense::click());
+            let float = egui::vec2(0.0, (clock * 1.6).sin() * 4.0);
+            let badge = slot.translate(float + rise(t));
+            // Two slow rings ripple out from it.
+            for k in 0..2 {
+                let phase = (clock * 0.45 + k as f32 * 0.5).fract();
+                if !still {
+                    ui.painter().circle_stroke(
+                        badge.center(),
+                        42.0 + phase * 34.0,
+                        egui::Stroke::new(1.5, theme.accent.gamma_multiply(0.3 * (1.0 - phase))),
+                    );
+                }
+            }
             butterglass::paint_glass(ui, badge, &crate::ui_glass::chrome(theme).capsule());
+            crate::ui_glass::lens::highlight(ui, &resp, badge, 42.0, theme, None);
             icons::paint(ui, Icon::Open, badge.center(), 24.0, theme.accent);
             crate::ui_glass::lens::cover(ui, badge, 42.0, theme, 1.0);
+            if resp.on_hover_text("Open a PDF").clicked() {
+                action = Some(EmptyAction::Open);
+            }
             ui.add_space(18.0);
+            ui.set_opacity(stage(1.0));
             ui.label(
                 egui::RichText::new("ButterPDF")
-                    .font(egui::FontId::new(36.0, uifont::semibold()))
+                    .font(egui::FontId::new(40.0, uifont::display()))
                     .color(theme.bar_text),
             );
+            ui.set_opacity(stage(2.0));
             ui.label(
                 egui::RichText::new("Read, annotate and sketch.")
                     .size(16.0)
                     .color(theme.bar_text_muted),
             );
             ui.add_space(24.0);
+            ui.set_opacity(stage(3.0));
             let wide = egui::vec2((column - 12.0) / 2.0, 52.0);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 12.0;
@@ -1865,6 +1900,7 @@ fn empty_state(
                 return;
             }
             ui.add_space(20.0);
+            ui.set_opacity(stage(4.0));
             butterglass::Glass::new(crate::ui_glass::sheet(theme).with_corner_radius(24.0))
                 .inner_margin(egui::Margin::same(8))
                 .show(ui, |ui| {
@@ -1954,7 +1990,7 @@ fn start_button(
 
 /// The start page's ground: soft pools of colour and a few discs, so the
 /// glass over it has something to bend.
-fn ambient(p: &egui::Painter, area: egui::Rect, theme: &Theme) {
+fn ambient(p: &egui::Painter, area: egui::Rect, theme: &Theme, clock: f32) {
     let dark = theme.mode.is_dark();
     let reach = area.width().max(area.height());
     let colors = [
@@ -1967,7 +2003,11 @@ fn ambient(p: &egui::Painter, area: egui::Rect, theme: &Theme) {
     let pools = [(0.1, 0.15), (0.95, 0.3), (0.15, 0.8), (0.85, 0.85)];
     for (i, (x, y)) in pools.into_iter().enumerate() {
         const SIDES: u32 = 40;
-        let centre = at(x, y);
+        let phase = i as f32 * 1.7;
+        let centre = at(
+            x + 0.08 * (clock * 0.23 + phase).sin(),
+            y + 0.06 * (clock * 0.31 + phase).cos(),
+        );
         let core = colors[i].gamma_multiply(if dark { 0.26 } else { 0.42 });
         let mut mesh = egui::epaint::Mesh::default();
         mesh.colored_vertex(centre, core);
@@ -1987,8 +2027,13 @@ fn ambient(p: &egui::Painter, area: egui::Rect, theme: &Theme) {
         .into_iter()
         .enumerate()
     {
+        let phase = i as f32 * 2.3;
         p.circle_filled(
-            at(x, y),
+            at(x, y)
+                + egui::vec2(
+                    14.0 * (clock * 0.5 + phase).sin(),
+                    18.0 * (clock * 0.4 + phase).cos(),
+                ),
             r,
             colors[i].gamma_multiply(if dark { 0.35 } else { 0.55 }),
         );

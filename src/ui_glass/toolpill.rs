@@ -117,9 +117,20 @@ pub fn show(
     }) && !butterglass::accessibility(ctx).reduce_motion;
     let lift = ctx.animate_value_with_time(Id::unique("tool-pill-held"), f32::from(held), 0.16);
     let scale = 1.0 + 0.10 * super::ease_out_back(lift).clamp(0.0, 1.2);
+    // Scaled about the point under the finger: about the pill's middle, the
+    // buttons at its ends slid out from under the press and lost the tap.
+    let pivot_id = Id::unique("tool-pill-pivot");
+    if held {
+        if let Some(o) = ctx.input(|i| i.pointer.press_origin()) {
+            ctx.data_mut(|d| d.insert_temp(pivot_id, o));
+        }
+    }
+    let pivot = ctx
+        .data(|d| d.get_temp::<egui::Pos2>(pivot_id))
+        .unwrap_or_else(|| pill.center());
     ctx.set_transform_layer(
         egui::LayerId::new(Order::Foreground, Id::unique("tool-pill")),
-        egui::emath::TSTransform::new(pill.center().to_vec2() * (1.0 - scale), scale),
+        egui::emath::TSTransform::new(pivot.to_vec2() * (1.0 - scale), scale),
     );
     let mut new_menu = menu;
     // The button that opened a card this frame: the card grows out of it.
