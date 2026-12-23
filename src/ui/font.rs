@@ -1,10 +1,8 @@
 //! Font setup for the app's own text (chrome, file names, dialogs):
 //!
-//! * **Source Sans 3**: the UI face. A warm humanist sans with generous
-//!   x-height, easy to read from across a classroom.
-//! * **Source Serif 4 Semibold**: titles ("Open a PDF", "Settings", empty
-//!   screens), which gives the app a calmer, more editorial voice than a
-//!   sans title would.
+//! * **Figtree**: the UI face. A clean, friendly geometric sans with open
+//!   shapes that stays legible on glass.
+//! * **Outfit SemiBold**: titles (the start page, "Settings").
 //! * **Noto Sans Arabic**: every Arabic glyph, in the weight that matches the
 //!   Latin face around it. Page content itself is rasterized by MuPDF, which
 //!   does its own font handling, so this only affects chrome text.
@@ -16,20 +14,20 @@
 
 use std::sync::Arc;
 
-pub const LATIN_REGULAR: &[u8] = include_bytes!("../../assets/fonts/SourceSans3-Regular.ttf");
-pub const LATIN_SEMIBOLD: &[u8] = include_bytes!("../../assets/fonts/SourceSans3-Semibold.ttf");
-pub const DISPLAY_SEMIBOLD: &[u8] = include_bytes!("../../assets/fonts/SourceSerif4-Semibold.ttf");
+pub const LATIN_REGULAR: &[u8] = include_bytes!("../../assets/fonts/Figtree-Regular.ttf");
+pub const LATIN_SEMIBOLD: &[u8] = include_bytes!("../../assets/fonts/Figtree-SemiBold.ttf");
+pub const DISPLAY_SEMIBOLD: &[u8] = include_bytes!("../../assets/fonts/Outfit-SemiBold.ttf");
 pub const ARABIC_REGULAR: &[u8] = include_bytes!("../../assets/fonts/NotoSansArabic-Regular.ttf");
 pub const ARABIC_BOLD: &[u8] = include_bytes!("../../assets/fonts/NotoSansArabic-Bold.ttf");
 
 /// Family for numerals and short labels that need more weight than body
-/// text (the zoom readout, the chosen tab): Source Sans 3 Semibold, with
+/// text (the zoom readout, the chosen tab): Figtree SemiBold, with
 /// Arabic Bold behind it for Arabic names.
 pub fn semibold() -> egui::FontFamily {
     egui::FontFamily::Name("semibold".into())
 }
 
-/// Family for titles: Source Serif 4 Semibold, then Arabic Bold.
+/// Family for titles: Outfit SemiBold, then Arabic Bold.
 pub fn display() -> egui::FontFamily {
     egui::FontFamily::Name("display".into())
 }
@@ -39,9 +37,9 @@ pub fn display() -> egui::FontFamily {
 /// Call once at startup before the first frame.
 pub fn install(fonts: &mut egui::FontDefinitions) {
     for (name, bytes) in [
-        ("Source Sans 3", LATIN_REGULAR),
-        ("Source Sans 3 Semibold", LATIN_SEMIBOLD),
-        ("Source Serif 4 Semibold", DISPLAY_SEMIBOLD),
+        ("Figtree", LATIN_REGULAR),
+        ("Figtree SemiBold", LATIN_SEMIBOLD),
+        ("Outfit SemiBold", DISPLAY_SEMIBOLD),
         ("Noto Sans Arabic", ARABIC_REGULAR),
         ("Noto Sans Arabic Bold", ARABIC_BOLD),
     ] {
@@ -57,25 +55,25 @@ pub fn install(fonts: &mut egui::FontDefinitions) {
             list.push("Noto Sans Arabic Bold".to_owned());
         }
     }
-    // Source Sans 3 leads the proportional family; egui's bundled face stays
-    // behind it for symbols the Source faces do not carry.
+    // Figtree leads the proportional family; egui's bundled face stays
+    // behind it for symbols these faces do not carry.
     if let Some(list) = fonts.families.get_mut(&egui::FontFamily::Proportional) {
-        list.insert(0, "Source Sans 3".to_owned());
+        list.insert(0, "Figtree".to_owned());
     }
     fonts.families.insert(
         semibold(),
         vec![
-            "Source Sans 3 Semibold".to_owned(),
+            "Figtree SemiBold".to_owned(),
             "Noto Sans Arabic Bold".to_owned(),
-            "Source Sans 3".to_owned(),
+            "Figtree".to_owned(),
         ],
     );
     fonts.families.insert(
         display(),
         vec![
-            "Source Serif 4 Semibold".to_owned(),
+            "Outfit SemiBold".to_owned(),
             "Noto Sans Arabic Bold".to_owned(),
-            "Source Sans 3 Semibold".to_owned(),
+            "Figtree SemiBold".to_owned(),
         ],
     );
 }

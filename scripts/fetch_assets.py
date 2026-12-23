@@ -2,7 +2,7 @@
 """Fetch/generate the binary assets the build needs, so the repository stays
 text-only (small clone) while `cargo build` works with zero manual steps.
 
-  1. Fonts  — Source Sans 3 + Source Serif 4 (Adobe) and Noto Sans Arabic
+  1. Fonts  — Figtree + Outfit and Noto Sans Arabic
               (embedded into the exe for UI Arabic via include_bytes!)
   2. Icons  — PNG sizes + Windows .ico rendered from assets/icons/icon.svg
   3. Fixture — tests/fixtures/arabic.pdf used by the integration test
@@ -27,15 +27,15 @@ ROOT = os.path.dirname(HERE)
 FONT_DIR = os.path.join(ROOT, "assets", "fonts")
 ICON_DIR = os.path.join(ROOT, "assets", "icons")
 
-# Source Sans 3 / Source Serif 4 (Adobe, SIL OFL) for the Latin UI and titles;
+# Figtree (interface) and Outfit (titles), both SIL OFL, for the Latin UI;
 # Noto Sans Arabic (Noto project, SIL OFL) for Arabic. All stable raw URLs to
 # static TTFs (egui cannot pick weights out of variable fonts).
-_ADOBE = "https://raw.githubusercontent.com/adobe-fonts/"
-_NOTO = "https://raw.githubusercontent.com/notofonts/notofonts.github.io/main/fonts/"
+_GH = "https://raw.githubusercontent.com/"
+_NOTO = _GH + "notofonts/notofonts.github.io/main/fonts/"
 FONT_URLS = {
-    "SourceSans3-Regular.ttf": _ADOBE + "source-sans/release/TTF/SourceSans3-Regular.ttf",
-    "SourceSans3-Semibold.ttf": _ADOBE + "source-sans/release/TTF/SourceSans3-Semibold.ttf",
-    "SourceSerif4-Semibold.ttf": _ADOBE + "source-serif/release/TTF/SourceSerif4-Semibold.ttf",
+    "Figtree-Regular.ttf": _GH + "erikdkennedy/figtree/master/fonts/ttf/Figtree-Regular.ttf",
+    "Figtree-SemiBold.ttf": _GH + "erikdkennedy/figtree/master/fonts/ttf/Figtree-SemiBold.ttf",
+    "Outfit-SemiBold.ttf": _GH + "Outfitio/Outfit-Fonts/main/fonts/ttf/Outfit-SemiBold.ttf",
     "NotoSansArabic-Regular.ttf": _NOTO + "NotoSansArabic/hinted/ttf/NotoSansArabic-Regular.ttf",
     "NotoSansArabic-Bold.ttf": _NOTO + "NotoSansArabic/hinted/ttf/NotoSansArabic-Bold.ttf",
 }
@@ -44,13 +44,12 @@ FONT_URLS = {
 # Each entry is (local file name, candidate URLs tried in order).
 FONT_LICENSES = {
     "OFL.txt": [
-        "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansarabic/OFL.txt",
+        _GH + "google/fonts/main/ofl/notosansarabic/OFL.txt",
         _NOTO + "NotoSansArabic/OFL.txt",
     ],
-    "OFL-SourceSans3.txt": [_ADOBE + "source-sans/main/LICENSE.md"],
-    "OFL-SourceSerif4.txt": [_ADOBE + "source-serif/main/LICENSE.md"],
+    "OFL-Figtree.txt": [_GH + "erikdkennedy/figtree/master/OFL.txt"],
+    "OFL-Outfit.txt": [_GH + "Outfitio/Outfit-Fonts/main/OFL.txt"],
 }
-
 
 def fetch_fonts(force: bool) -> None:
     os.makedirs(FONT_DIR, exist_ok=True)

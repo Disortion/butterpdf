@@ -266,7 +266,7 @@ right-to-left reading.
   Rust bindings, with its third-party stack (FreeType, HarfBuzz, OpenJPEG,
   lcms2, libjpeg, jbig2dec) under their own permissive licenses.
 - [Noto Sans Arabic](https://github.com/notofonts/arabic) — SIL OFL 1.1.
-- [Source Sans 3](https://github.com/adobe-fonts/source-sans) and [Source Serif 4](https://github.com/adobe-fonts/source-serif) — SIL OFL 1.1.
+- [Figtree](https://github.com/erikdkennedy/figtree) and [Outfit](https://github.com/Outfitio/Outfit-Fonts) — SIL OFL 1.1.
 - UI by [egui](https://github.com/emilk/egui) (Apache-2.0/MIT).
 - ButterPDF was previously released as *PDFium* (Apache-2.0, powered by the
   PDFium engine loaded at runtime); v6.0.0 renamed the project and moved

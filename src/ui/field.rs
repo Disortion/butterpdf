@@ -34,7 +34,7 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::theme::Theme;
 
 /// The family every field line is set in; Arabic falls back to Noto Sans Arabic.
-const FAMILY: &str = "Source Sans 3";
+const FAMILY: &str = "Figtree";
 
 /// Line height as a multiple of the font size. Arabic needs room for marks.
 const LINE_FACTOR: f32 = 1.4;
@@ -45,7 +45,7 @@ struct UiFallback;
 
 impl Fallback for UiFallback {
     fn common_fallback(&self) -> &[&'static str] {
-        &["Source Sans 3", "Noto Sans Arabic"]
+        &["Figtree", "Noto Sans Arabic"]
     }
 
     fn forbidden_fallback(&self) -> &[&'static str] {
