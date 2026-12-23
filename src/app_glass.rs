@@ -938,61 +938,6 @@ impl GlassApp {
                     None => "ButterPDF".to_owned(),
                 }
             };
-            // Document tabs: the strip appears with the second open PDF.
-            if self.tabs.len() > 1 {
-                let infos: Vec<crate::ui::tabs::TabInfo> = self
-                    .tabs
-                    .iter()
-                    .map(|t| crate::ui::tabs::TabInfo {
-                        label: t
-                            .viewer
-                            .doc
-                            .as_ref()
-                            .map(|d| d.display_name())
-                            .or_else(|| t.opening.clone())
-                            .unwrap_or_else(|| "document".into()),
-                        loading: t.open_rx.is_some(),
-                        dirty: t.viewer.has_unsaved_ink(),
-                    })
-                    .collect();
-                // The tabs sit under the floating pill: leave it room at
-                // the top while it is out.
-                let lead = crate::ui_glass::toolpill::CLEAR
-                    * ctx.animate_bool_with_time(
-                        egui::Id::unique("tabbar-lead"),
-                        self.pill_rect.is_some(),
-                        0.2,
-                    );
-                egui::Panel::top("tabbar-panel")
-                    .exact_size(lead + crate::ui_glass::tabs::HEIGHT)
-                    .frame(egui::Frame::new())
-                    .show(ui, |ui| {
-                        // The strip itself: one square-edged bar of liquid
-                        // glass, edge to edge, the tabs sit on.
-                        let mut strip = ui.max_rect();
-                        strip.min.y += lead;
-                        butterglass::paint_glass(
-                            ui,
-                            strip,
-                            &crate::ui_glass::sheet(&self.theme).with_corner_radius(0.0),
-                        );
-                        let mut row = ui.new_child(
-                            egui::UiBuilder::new().max_rect(strip.shrink2(egui::vec2(8.0, 0.0))),
-                        );
-                        if let Some(a) =
-                            crate::ui_glass::tabs::show(&mut row, &self.theme, &infos, self.active)
-                        {
-                            match a {
-                                crate::ui::tabs::TabAction::Activate(i) => self.activate_tab(i),
-                                crate::ui::tabs::TabAction::Close(i) => self.close_tab(i),
-                                crate::ui::tabs::TabAction::NewTab => {
-                                    self.apply_action(ToolbarAction::Open)
-                                }
-                            }
-                        }
-                    });
-            }
-
             // Phones: the find sidebar takes nearly the whole width instead
             // of squeezing the page (and the ledges) into a sliver.
             let screen_w = ctx.input(|i| i.content_rect().width());
@@ -1211,8 +1156,10 @@ impl GlassApp {
                 crate::ui_glass::transition(&ctx, canvas_rect, screen_key, self.theme.canvas_bg);
                 // Content that scrolls under the pill dissolves into the
                 // page colour instead of being cut off at the glass.
-                if on_page && !chrome_hidden && self.tabs.len() <= 1 {
-                    crate::ui_glass::scroll_edge(&ctx, canvas_rect, 104.0, self.theme.canvas_bg);
+                if on_page && !chrome_hidden {
+                    // Deeper when the tab pill floats there too.
+                    let fade = if self.tabs.len() > 1 { 170.0 } else { 104.0 };
+                    crate::ui_glass::scroll_edge(&ctx, canvas_rect, fade, self.theme.canvas_bg);
                 }
                 // Small glass adapts to what is behind it.
                 let flip = self.pill_flipped(canvas_rect);
@@ -1263,6 +1210,46 @@ impl GlassApp {
                 );
                 self.pill_rect = rects.first().copied();
                 floating.extend(rects);
+                // Document tabs (from the second open PDF on) float under
+                // the pill: the same glass, the same colours, and they come
+                // and go with it.
+                let many = self.tabs.len() > 1;
+                let tabs_t =
+                    crate::ui::motion::present(&ctx, "doc-tabs-float", many && !chrome_hidden);
+                if many && tabs_t > 0.002 {
+                    let infos: Vec<crate::ui::tabs::TabInfo> = self
+                        .tabs
+                        .iter()
+                        .map(|t| crate::ui::tabs::TabInfo {
+                            label: t
+                                .viewer
+                                .doc
+                                .as_ref()
+                                .map(|d| d.display_name())
+                                .or_else(|| t.opening.clone())
+                                .unwrap_or_else(|| "document".into()),
+                            loading: t.open_rx.is_some(),
+                            dirty: t.viewer.has_unsaved_ink(),
+                        })
+                        .collect();
+                    let tab_theme = if flip { &flipped_theme } else { &self.theme };
+                    let (strip, action) = crate::ui_glass::tabs::floating(
+                        &ctx,
+                        tab_theme,
+                        &infos,
+                        self.active,
+                        tabs_t,
+                    );
+                    floating.push(strip);
+                    match action {
+                        Some(crate::ui::tabs::TabAction::Activate(i)) => self.activate_tab(i),
+                        Some(crate::ui::tabs::TabAction::Close(i)) => self.close_tab(i),
+                        Some(crate::ui::tabs::TabAction::NewTab) => {
+                            self.apply_action(ToolbarAction::Open)
+                        }
+                        None => {}
+                    }
+                }
                 for a in pill_actions.drain(..) {
                     self.apply_action(a);
                 }
