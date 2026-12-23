@@ -1,1073 +1,405 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ButterPDF — One executable. Every PDF.</title>
-<meta name="description" content="A fast, lightweight PDF viewer for Windows, Linux and Android. Built on MuPDF, Edge-inspired UI, touch-first whiteboard and ink.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ButterPDF: read, annotate and sketch</title>
+<meta name="description" content="A fast PDF viewer and whiteboard for Windows, Linux and Android. Built on MuPDF, with a Liquid Glass interface, full Arabic/RTL search and pen annotation.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='14' y='8' width='72' height='84' rx='10' fill='%23F6E7A9' stroke='%23C13A2B' stroke-width='6'/%3E%3Crect x='44' y='40' width='34' height='22' rx='6' fill='%23C13A2B'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Outfit:wght@600&family=Noto+Sans+Arabic:wght@400;700&display=swap" rel="stylesheet">
 <style>
-/* ============================================================================
-   ButterPDF — Liquid Glass redesign
-   Token model per github.com/xenitV1/liquid-glass-skill (apple-liquid-glass):
-   glass lives in the functional layer only, content cards stay opaque,
-   hairlines not borders, sentence case, one tinted action per bar,
-   refraction rim + specular sheen on every glass surface.
-   ========================================================================== */
-
-:root{
-  /* --- ground and surfaces (grouped inversion: grey page, white cards) --- */
-  --ground:#F2F2F7; --ground-2:#E9E9EF;
-  --surface:#FFFFFF; --surface-2:#F6F6F8;
-
-  /* --- labels --- */
-  --label:#1D1D1F; --label-2:#6E6E73; --label-3:#8E8E93; --label-4:#B0B0B6;
-
-  /* --- hairlines and fills --- */
-  --separator:rgba(60,60,67,.13);
-  --fill:rgba(120,120,128,.12);
-  --fill-2:rgba(120,120,128,.08);
-
-  /* --- tint: ButterPDF red, rationed to one element per bar --- */
-  --tint:#C13A2B; --tint-hover:#A72F22; --tint-soft:rgba(193,58,43,.12); --on-tint:#FFFFFF;
-  --amber:#F5B83D;
-
-  /* --- Liquid Glass, regular variant --- */
-  --glass:rgba(252,252,254,.72);
-  --glass-thick:rgba(252,252,254,.94);
-  --glass-rim:rgba(255,255,255,.85);
-  --glass-rim-2:rgba(255,255,255,.35);
-  --glass-edge:rgba(0,0,0,.06);
-  --glass-shadow:0 8px 26px rgba(0,0,0,.10),0 1px 3px rgba(0,0,0,.06);
-  --glass-blur:saturate(180%) blur(28px);
-  --glass-sheen:.30;
-  --rim-1:rgba(255,255,255,.90);
-  --rim-2:rgba(255,255,255,.16);
-  --rim-3:rgba(255,255,255,.55);
-  --glass-refract:rgba(252,252,254,.42);
-
-  /* --- content elevation: shadows, never glass --- */
-  --card-shadow:0 1px 2px rgba(0,0,0,.05),0 6px 20px rgba(0,0,0,.045);
-  --card-shadow-h:0 2px 4px rgba(0,0,0,.06),0 14px 34px rgba(0,0,0,.085);
-
-  /* --- radii (even-gap nesting) --- */
-  --r-panel:22px; --r-card:18px; --r-row:12px; --r-ctrl:10px; --r-pill:999px;
-
-  /* --- type --- */
-  --font:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Display','Inter','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;
-  --tr-display:-.032em; --tr-title:-.022em; --tr-body:-.012em;
-
-  /* --- motion --- */
-  --ease-out:cubic-bezier(.22,1,.36,1);
-  --ease-spring:cubic-bezier(.32,.72,0,1);
-  --dur-fast:120ms; --dur-normal:200ms; --dur-slow:320ms;
-
-  --toolbar-h:60px;
-}
-
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme='light']):not(.light){
-    --ground:#131316; --ground-2:#0B0B0D;
-    --surface:#1D1D20; --surface-2:#26262A;
-    --label:#F5F5F7; --label-2:#9B9BA1; --label-3:#79797F; --label-4:#5A5A60;
-    --separator:rgba(255,255,255,.11);
-    --fill:rgba(120,120,128,.24); --fill-2:rgba(120,120,128,.16);
-    --tint:#E8604F; --tint-hover:#F07B6B; --tint-soft:rgba(232,96,79,.16); --on-tint:#2A0B07;
-    --amber:#F5B83D;
-    --glass:rgba(38,38,43,.72);
-    --glass-thick:rgba(32,32,36,.94);
-    --glass-rim:rgba(255,255,255,.22);
-    --glass-rim-2:rgba(255,255,255,.08);
-    --glass-edge:rgba(0,0,0,.5);
-    --glass-shadow:0 10px 34px rgba(0,0,0,.55),0 1px 3px rgba(0,0,0,.4);
-    --glass-sheen:.15;
-    --rim-1:rgba(255,255,255,.42);
-    --rim-2:rgba(255,255,255,.06);
-    --rim-3:rgba(255,255,255,.20);
-    --glass-refract:rgba(30,30,34,.48);
-    --card-shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.3);
-    --card-shadow-h:0 2px 4px rgba(0,0,0,.45),0 14px 34px rgba(0,0,0,.4);
-  }
-}
-
+:root,[data-theme=light]{--bar:#FAF9F7;--canvas:#EBE9E4;--paper:#fff;--text:#21201C;--muted:#6f695f;--accent:#C13A2B;--on:#fff;--line:#E3DFD7;color-scheme:light}
+[data-theme=dark]{--bar:#262320;--canvas:#1C1A17;--paper:#FAF9F6;--text:#F0EBE3;--muted:#A39B8E;--accent:#E8654F;--on:#1A0E0B;--line:#3A3631;color-scheme:dark}
+[data-theme=sepia]{--bar:#EFE6D3;--canvas:#DCCFB7;--paper:#FAF1DC;--text:#393025;--muted:#655641;--accent:#8B5E3C;--on:#FDF8EC;--line:#CFBEA3;color-scheme:light}
+[data-theme=midnight]{--bar:#181F2D;--canvas:#0D131E;--paper:#FAFAFA;--text:#E7EDF7;--muted:#97A5BB;--accent:#818CF8;--on:#0D131E;--line:#374257;color-scheme:dark}
+/* butterglass: regular and panel, light then dark */
+:root{--tint:rgba(252,252,254,.27);--ptint:rgba(252,252,254,.48);--rim:1;--sheen:.22;--shade:0 8px 26px rgba(3,8,23,.10);--blur:2.5px;--pblur:8px}
+[data-theme=dark],[data-theme=midnight]{--tint:rgba(30,30,34,.36);--ptint:rgba(38,38,43,.5);--rim:.3;--sheen:.1;--shade:0 10px 34px rgba(0,0,0,.5)}
+.frost{--tint:rgba(252,252,254,.92);--ptint:rgba(252,252,254,.92);--blur:40px;--pblur:40px}
+.frost[data-theme=dark],.frost[data-theme=midnight]{--tint:rgba(32,32,36,.92);--ptint:rgba(32,32,36,.92)}
+.contrast .g{border:1px solid var(--text);background:var(--bar)!important}
+.contrast .g::after,.contrast .g::before{display:none}
 *{margin:0;padding:0;box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{
-  font-family:var(--font);
-  background:var(--ground);
-  color:var(--label);
-  font-size:16px;line-height:1.45;letter-spacing:var(--tr-body);
-  -webkit-font-smoothing:antialiased;
-  overflow-x:hidden;
-}
-
-/* Ambient ground: glass needs something to refract. */
-body::before{
-  content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:
-    radial-gradient(900px 620px at 12% -8%, rgba(193,58,43,.08), transparent 60%),
-    radial-gradient(760px 560px at 92% 4%, rgba(245,184,61,.09), transparent 62%),
-    radial-gradient(700px 700px at 50% 110%, rgba(0,136,255,.06), transparent 60%),
-    linear-gradient(180deg, var(--ground) 0%, var(--ground-2) 100%);
-}
-
-.ic{width:1.25em;height:1.25em;flex:none;vertical-align:-.25em}
-.wrap{max-width:1100px;margin:0 auto;padding:0 22px}
-
-/* ============ Liquid Glass primitive ============ */
-.glass{
-  position:relative;isolation:isolate;
-  background:var(--glass);
-  -webkit-backdrop-filter:var(--glass-blur);
-  backdrop-filter:var(--glass-blur);
-  box-shadow:
-    inset 0 .5px 0 var(--glass-rim),
-    inset 0 0 0 .5px var(--glass-rim-2),
-    var(--glass-shadow);
-}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-  .glass{background:var(--glass-thick)}
-}
-.glass::after{ /* specular sheen — the bent-light read */
-  content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(180deg,
-    rgba(255,255,255,var(--glass-sheen)) 0%,
-    rgba(255,255,255,calc(var(--glass-sheen)*.2)) 34%,
-    transparent 62%);
-}
-.glass::before{ /* uneven rim, brightest upper-left */
-  content:'';position:absolute;inset:0;z-index:1;border-radius:inherit;padding:1px;pointer-events:none;
-  background:linear-gradient(135deg,var(--rim-1) 0%,var(--rim-2) 45%,var(--rim-3) 100%);
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
-  -webkit-mask-composite:xor;
-  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
-}
-.glass.is-refracting{background-color:var(--glass-refract)}
-.glass.glass-text.is-refracting{background-color:var(--glass)}
-.lg-refract-mirror,.lg-refract-tint{position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}
-.lg-refract-bend{position:absolute;inset:0}
-.lg-refract-tint{background-color:var(--glass-refract)}
-.glass-text>.lg-refract-tint{background-color:var(--glass)}
-
-@media (prefers-reduced-transparency:reduce){
-  .glass{background:var(--glass-thick);-webkit-backdrop-filter:none;backdrop-filter:none}
-  .glass::after{display:none}
-}
-
-/* ============ header: one uniform glass bar ============ */
-header{
-  position:fixed;inset:0 0 auto 0;z-index:60;
-  border-bottom:.5px solid var(--glass-edge);
-}
-header.scrolled{box-shadow:0 6px 24px rgba(0,0,0,.08)}
-.nav{display:flex;align-items:center;gap:14px;height:var(--toolbar-h)}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.05rem;color:var(--label);text-decoration:none;letter-spacing:var(--tr-title)}
-.brand .logo{width:30px;height:30px;flex:none}
-.navlinks{display:flex;gap:4px;margin-left:auto}
-.navlinks a{color:var(--label-2);text-decoration:none;font-size:.9rem;font-weight:500;padding:8px 12px;border-radius:var(--r-ctrl);transition:background var(--dur-normal) var(--ease-out),color var(--dur-normal) var(--ease-out)}
-.navlinks a:hover{color:var(--label);background:var(--fill)}
-.navlinks a:active{transform:scale(.96)}
-/* one tinted action in the bar */
-.star-btn{
-  display:flex;align-items:center;gap:8px;min-height:44px;
-  background:var(--tint);color:var(--on-tint);text-decoration:none;
-  padding:8px 16px;border-radius:var(--r-pill);font-size:.9rem;font-weight:600;
-  transition:background var(--dur-normal) var(--ease-out),transform var(--dur-fast) var(--ease-out);
-}
-.star-btn:hover{background:var(--tint-hover)}
-.star-btn:active{transform:scale(.95)}
-.star-btn .count{background:rgba(255,255,255,.2);padding:1px 8px;border-radius:99px;font-variant-numeric:tabular-nums}
-@media(max-width:820px){.navlinks{display:none}}
-.burger{margin-left:auto;display:none;background:none;border:0;color:var(--label);cursor:pointer;min-width:44px;min-height:44px}
-@media(max-width:820px){.burger{display:grid;place-items:center}.star-btn span.txt{display:none}}
-
-/* ============ hero ============ */
-.hero{padding:150px 0 80px}
-.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:center}
-@media(max-width:900px){.hero-grid{grid-template-columns:1fr}}
-h1{font-size:clamp(2.4rem,6vw,4rem);line-height:1.08;letter-spacing:var(--tr-display);font-weight:700}
-h1 .accent{color:var(--tint)}
-.tag{margin:18px 0 8px;font-size:clamp(1.05rem,2.2vw,1.3rem);font-weight:600;letter-spacing:var(--tr-title)}
-.sub{color:var(--label-2);max-width:52ch;font-size:1rem}
-.cta{display:flex;flex-wrap:wrap;gap:14px;margin-top:28px}
-.btn{
-  display:inline-flex;align-items:center;gap:10px;min-height:48px;
-  padding:13px 24px;border-radius:var(--r-ctrl);font-weight:600;text-decoration:none;font-size:1rem;
-  transition:transform var(--dur-fast) var(--ease-out),box-shadow var(--dur-normal) var(--ease-out),background var(--dur-normal) var(--ease-out);
-}
-.btn.primary{background:var(--tint);color:var(--on-tint)}
-.btn.primary:hover{background:var(--tint-hover);transform:translateY(-2px);box-shadow:0 10px 26px rgba(193,58,43,.3)}
-.btn.primary:active{transform:scale(.97)}
-.btn.ghost{background:var(--surface);color:var(--label);box-shadow:var(--card-shadow)}
-.btn.ghost:hover{transform:translateY(-2px);box-shadow:var(--card-shadow-h)}
-.btn.ghost:active{transform:scale(.97)}
-.os-chips{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
-.chip{
-  display:inline-flex;align-items:center;gap:7px;font-size:.82rem;font-weight:500;
-  color:var(--label-2);background:var(--surface);padding:6px 12px;border-radius:var(--r-pill);
-  box-shadow:var(--card-shadow);
-}
-.chip .ic{width:1em;height:1em;color:var(--tint)}
-
-/* hero mock: content stays solid; only the floating controls are glass */
-.mock-wrap{position:relative}
-.mock{
-  background:var(--surface);border-radius:var(--r-panel);overflow:hidden;
-  box-shadow:var(--card-shadow-h);
-  transform:rotate(1.5deg);
-}
-.float{animation:float 7s ease-in-out infinite}
-@keyframes float{0%,100%{transform:rotate(1.5deg) translateY(0)}50%{transform:rotate(1.5deg) translateY(-12px)}}
-.mock .strip{display:flex;align-items:center;gap:8px;padding:10px 14px;color:var(--label-2)}
-.mock .strip .ic{width:16px;height:16px}
-.mock .page{background:var(--surface-2);margin:16px;border-radius:var(--r-row);padding:20px 22px;position:relative;box-shadow:var(--card-shadow)}
-.line{height:7px;border-radius:4px;background:var(--fill);margin:9px 0}
-.line.w90{width:90%}.line.w70{width:70%}.line.w80{width:80%}.line.w60{width:60%}
-.mock .ink-anim{position:absolute;inset:0;pointer-events:none}
-.mock .ink-anim path{stroke:#C13A2B;stroke-width:3;fill:none;stroke-linecap:round;stroke-dasharray:420;stroke-dashoffset:420;animation:draw 6s ease-in-out infinite}
-@keyframes draw{0%{stroke-dashoffset:420}45%,70%{stroke-dashoffset:0}100%{stroke-dashoffset:0;opacity:0}}
-/* floating glass controls over the mock */
-.dial{
-  position:absolute;right:14px;bottom:12px;
-  padding:8px 16px;border-radius:var(--r-pill);
-  font-size:.85rem;font-weight:600;color:var(--label);
-}
-.dial b{color:var(--tint)}
-.pen-dock{
-  position:absolute;left:14px;bottom:12px;width:44px;height:44px;border-radius:99px;
-  background:var(--tint);color:var(--on-tint);
-  display:flex;align-items:center;justify-content:center;
-  transition:transform var(--dur-fast) var(--ease-out);
-}
-.pen-dock:active{transform:scale(.9)}
-
-/* ============ stats strip ============ */
-.stats .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding-block:26px}
-@media(max-width:760px){.stats .wrap{grid-template-columns:repeat(2,1fr)}}
-.stat{text-align:center}
-.stat .n{font-size:1.7rem;font-weight:700;color:var(--tint);font-variant-numeric:tabular-nums;letter-spacing:var(--tr-title)}
-.stat .l{font-size:.82rem;color:var(--label-2)}
-
-/* ============ sections ============ */
-section{padding:84px 0}
-.sec-head{max-width:640px;margin-bottom:44px}
-.kicker{display:inline-flex;align-items:center;gap:7px;color:var(--tint);font-weight:600;font-size:.85rem}
-h2{font-size:clamp(1.7rem,4vw,2.4rem);letter-spacing:var(--tr-title);margin:10px 0 12px;font-weight:700}
-.sec-head p{color:var(--label-2)}
-
-/* features: opaque cards, never glass */
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:18px}
-.card{
-  background:var(--surface);border-radius:var(--r-card);padding:24px;
-  box-shadow:var(--card-shadow);
-  transition:transform var(--dur-normal) var(--ease-out),box-shadow var(--dur-normal) var(--ease-out);
-}
-.card:hover{transform:translateY(-4px);box-shadow:var(--card-shadow-h)}
-.card .ic{width:26px;height:26px;color:var(--tint)}
-.card h3{font-size:1.02rem;margin:12px 0 6px;font-weight:600;letter-spacing:var(--tr-title)}
-.card p{font-size:.9rem;color:var(--label-2)}
-
-/* showcase: the app frame is content (solid), its floating bars are glass */
-.app{
-  border-radius:var(--r-panel);overflow:hidden;
-  background:var(--m-canvas,#EBE9E4);
-  max-width:860px;margin:0 auto;
-  box-shadow:var(--card-shadow-h);
-  transition:background .4s var(--ease-out);
-}
-.app .top{
-  display:flex;gap:8px;align-items:center;padding:10px 14px;
-  background:var(--m-bar,#FAF9F7);color:var(--m-text,#21201C);
-  border-bottom:.5px solid var(--m-hair,#E3DFD7);
-  transition:background .4s var(--ease-out);
-}
-.app .top .ic{width:17px;height:17px;opacity:.75}
-.app .top .title{margin-left:auto;font-size:.78rem;color:var(--m-muted,#8A8378)}
-.app .body{position:relative;padding:26px 18px 70px;min-height:330px}
-.app .pg{max-width:340px;margin:0 auto;background:var(--m-paper,#fff);border-radius:var(--r-row);box-shadow:0 3px 10px rgba(0,0,0,.12);padding:22px}
-.app .pg .line{background:var(--m-hair,#E3DFD7)}
-.app .pg .line.ar-line{background:color-mix(in srgb,var(--m-text,#21201C) 22%,transparent);height:9px;margin:12px 0;border-radius:4px}
-.app .find{
-  position:absolute;top:16px;right:16px;width:210px;
-  padding:9px 12px;font-size:.8rem;color:var(--m-muted,#8A8378);
-}
-.app .find .hl{background:rgba(255,220,0,.45);border-radius:3px;padding:0 2px;color:var(--m-text,#21201C)}
-.app .ink path{stroke:var(--m-accent,#C13A2B);stroke-width:3.4;fill:none;stroke-linecap:round;stroke-dasharray:460;stroke-dashoffset:460;animation:draw2 7s ease-in-out infinite}
-@keyframes draw2{0%{stroke-dashoffset:460}40%,75%{stroke-dashoffset:0}100%{stroke-dashoffset:0;opacity:0}}
-.app .bottom-dock{position:absolute;bottom:14px;left:16px;display:flex;gap:8px}
-.app .penb{
-  width:44px;height:44px;border-radius:99px;
-  background:var(--m-accent,#C13A2B);color:var(--m-onacc,#fff);
-  display:flex;align-items:center;justify-content:center;
-}
-.app .pgd{
-  position:absolute;bottom:14px;right:16px;
-  padding:8px 15px;font-size:.85rem;font-weight:700;color:var(--m-text,#21201C);
-}
-.app .pgd i{font-style:normal;font-weight:400;font-size:.72rem;color:var(--m-muted,#8A8378)}
-/* theme picker: opaque pills, raised tinted thumb for the active one */
-.themes{display:flex;gap:10px;justify-content:center;margin-top:26px;flex-wrap:wrap}
-.tcard{
-  display:flex;align-items:center;gap:9px;
-  border:0;background:var(--surface);color:var(--label);
-  border-radius:var(--r-pill);padding:8px 16px;cursor:pointer;
-  font:inherit;font-size:.88rem;font-weight:600;
-  box-shadow:var(--card-shadow);
-  transition:transform var(--dur-fast) var(--ease-out),box-shadow var(--dur-normal) var(--ease-out);
-}
-.tcard:hover{transform:translateY(-2px);box-shadow:var(--card-shadow-h)}
-.tcard:active{transform:scale(.96)}
-.tcard.active{background:var(--tint);color:var(--on-tint);box-shadow:0 3px 10px rgba(193,58,43,.35)}
-.sw{width:16px;height:16px;border-radius:99px;border:1px solid rgba(0,0,0,.15)}
-
-/* arabic section: opaque card */
-.arabic .box{
-  background:var(--surface);border-radius:var(--r-card);padding:28px;max-width:640px;
-  box-shadow:var(--card-shadow);
-}
-.arabic .demo-field{
-  display:flex;align-items:center;gap:10px;
-  border-radius:var(--r-row);padding:12px 16px;font-size:1.05rem;
-  background:var(--surface-2);color:var(--label);
-}
-.arabic .demo-field .ic{color:var(--label-3)}
-.arabic .sample{margin-top:20px;font-size:1.5rem;line-height:2.1;color:var(--label)}
-.arabic .sample .u{color:var(--label-2);font-size:1rem}
-
-/* platforms */
-.plats{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px}
-.plat{
-  background:var(--surface);border-radius:var(--r-card);padding:26px;
-  display:flex;flex-direction:column;gap:10px;
-  box-shadow:var(--card-shadow);
-  transition:transform var(--dur-normal) var(--ease-out),box-shadow var(--dur-normal) var(--ease-out);
-}
-.plat:hover{transform:translateY(-4px);box-shadow:var(--card-shadow-h)}
-.plat .ic{width:28px;height:28px;color:var(--tint)}
-.plat h3{font-size:1.05rem;font-weight:600;letter-spacing:var(--tr-title)}
-.plat p{font-size:.88rem;color:var(--label-2);flex:1}
-.plat a{color:var(--tint);font-weight:600;text-decoration:none;font-size:.9rem;display:inline-flex;gap:6px;align-items:center;min-height:44px}
-.plat a:hover{gap:10px}
-.plat .new{align-self:flex-start;background:var(--tint-soft);color:var(--tint);font-size:.72rem;font-weight:700;padding:3px 10px;border-radius:99px}
-
-/* star CTA: dark elevated panel */
-.codesign{
-  background:linear-gradient(140deg,#1d1a16,#2a241d);color:#f4efe8;
-  border-radius:var(--r-panel);padding:clamp(30px,6vw,70px);
-  position:relative;overflow:hidden;
-  box-shadow:var(--card-shadow-h);
-}
-.codesign::after{content:"";position:absolute;inset:auto -120px -160px auto;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(245,184,61,.25),transparent 65%)}
-.codesign .kicker{color:var(--amber)}
-.codesign h2{color:#fff}
-.codesign p{color:#cfc7bb;max-width:62ch}
-.codesign .big{display:flex;flex-wrap:wrap;gap:16px;margin-top:30px}
-.big-star{
-  display:inline-flex;align-items:center;gap:12px;min-height:48px;
-  background:#fff;color:#1d1a16;text-decoration:none;font-weight:700;
-  padding:15px 28px;border-radius:var(--r-ctrl);font-size:1.05rem;
-  transition:transform var(--dur-fast) var(--ease-out),box-shadow var(--dur-normal) var(--ease-out);
-}
-.big-star:hover{transform:translateY(-3px);box-shadow:0 10px 30px rgba(0,0,0,.4)}
-.big-star:active{transform:scale(.97)}
-.big-star .ic{color:#e8a020;width:1.5em;height:1.5em}
-.big-star.later{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.25)}
-.reasons{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:34px}
-.reason{
-  background:rgba(255,255,255,.06);
-  border-radius:var(--r-row);padding:16px;font-size:.86rem;color:#d8d1c6;
-}
-.reason b{display:flex;gap:8px;align-items:center;color:#fff;margin-bottom:6px;font-size:.92rem}
-.reason .ic{color:var(--amber)}
-
-/* footer */
-footer{padding:40px 0;color:var(--label-2);font-size:.85rem}
-footer .wrap{display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between;align-items:center}
-footer a{color:var(--label);text-decoration:none;font-weight:500}
-footer a:hover{color:var(--tint)}
-
-/* reveal animation */
-.reveal{opacity:0;transform:translateY(26px);transition:opacity .7s var(--ease-out),transform .7s var(--ease-out)}
-.reveal.in{opacity:1;transform:none}
-@media(prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation:none!important;transition:none!important}
-  .reveal{opacity:1;transform:none}
-  html{scroll-behavior:auto}
-}
+body{font:400 16px/1.6 Figtree,system-ui,sans-serif;background:var(--canvas);color:var(--text);overflow-x:hidden}
+h1,h2{font-family:Outfit,Figtree,sans-serif;font-weight:600;line-height:1.1}
+h2{font-size:clamp(1.8rem,5vw,2.6rem);margin-bottom:10px}
+h3{font-size:1.05rem;margin:10px 0 4px}
+a{color:inherit}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.ar{font-family:'Noto Sans Arabic',Figtree,sans-serif}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* glass */
+.g{position:relative;isolation:isolate;border-radius:var(--r,22px);box-shadow:var(--shade);background:var(--tint);-webkit-backdrop-filter:blur(var(--blur)) saturate(1.7);backdrop-filter:blur(var(--blur)) saturate(1.7)}
+.g.panel{--r:28px;background:var(--ptint);-webkit-backdrop-filter:blur(var(--pblur)) saturate(1.4);backdrop-filter:blur(var(--pblur)) saturate(1.4)}
+.g::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+ background:radial-gradient(120px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,var(--glow,0)),transparent 70%),linear-gradient(rgba(255,255,255,var(--sheen)),rgba(255,255,255,calc(var(--sheen)*.2)) 34%,transparent 62%);transition:--glow .3s}
+.g::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1.2px;
+ background:linear-gradient(135deg,rgba(255,255,255,calc(.9*var(--rim))),rgba(255,255,255,calc(.16*var(--rim))) 45%,rgba(255,255,255,calc(.55*var(--rim))));
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.press{transition:scale .35s cubic-bezier(.3,1.8,.5,1)}
+.press:active{scale:1.06}
+/* ambient ground */
+#ambient{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+#ambient i{position:absolute;border-radius:50%;width:84vmax;height:84vmax;margin:-42vmax;background:radial-gradient(closest-side,rgb(var(--c)/var(--o,.42)),transparent);animation:drift 27s ease-in-out infinite alternate}
+#ambient b{position:absolute;border-radius:50%;background:rgb(var(--c)/var(--o2,.55));animation:drift 13s ease-in-out infinite alternate}
+[data-theme=dark] #ambient,[data-theme=midnight] #ambient{--o:.26;--o2:.35}
+@keyframes drift{to{translate:5vw 4vh}}
+/* layout */
+.wrap{width:min(1080px,100% - 32px);margin-inline:auto}
+section{padding:72px 0}
+.lead{color:var(--muted);max-width:60ch;margin-bottom:32px}
+nav.g{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;translate:-50% 0;z-index:40;display:flex;align-items:center;gap:2px;padding:6px 8px;white-space:nowrap}
+nav a,nav button{display:flex;align-items:center;justify-content:center;gap:8px;height:40px;min-width:40px;padding:0 12px;border-radius:20px;text-decoration:none;font-weight:600;font-size:14px}
+nav a:hover,nav button:hover{background:color-mix(in srgb,var(--text) 10%,transparent)}
+nav img{width:24px;height:24px}
+@media(max-width:620px){nav .wide{display:none}}
+/* hero */
+.hero{min-height:92svh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:100px 0 60px}
+.badge{--r:50%;width:104px;height:104px;display:grid;place-items:center;color:var(--accent);animation:float 3.9s ease-in-out infinite;margin-bottom:22px}
+.badge img{width:56px}
+.ring{position:absolute;inset:0;border:1.5px solid var(--accent);border-radius:50%;animation:ripple 2.2s linear infinite;pointer-events:none}
+.ring+.ring{animation-delay:-1.1s}
+@keyframes ripple{from{opacity:.3}to{scale:1.8;opacity:0}}
+@keyframes float{50%{translate:0 -8px}}
+h1{font-size:clamp(3.2rem,13vw,6.5rem);letter-spacing:-.02em}
+.tag{font-size:clamp(1.1rem,3.5vw,1.45rem);color:var(--muted)}
+.cta{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:28px 0 20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:52px;min-width:170px;padding:0 24px;border-radius:26px;text-decoration:none;font-weight:600;--r:26px}
+.btn.primary{background:color-mix(in srgb,var(--accent) 88%,transparent);color:var(--on)}
+.fine{font-size:14px;color:var(--muted)}
+/* app demo */
+.app{position:relative;height:min(640px,82svh);min-height:520px;border-radius:30px;overflow:hidden;background:var(--canvas);border:1px solid var(--line);touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#board{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.pill{position:absolute;top:10px;left:50%;translate:-50% 0;display:flex;gap:2px;padding:6px 8px;z-index:5}
+.b{width:40px;height:40px;border-radius:20px;display:grid;place-items:center;flex:none}
+.b:hover{background:color-mix(in srgb,var(--text) 9%,transparent)}
+.b.on{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+.b:disabled{opacity:.35;cursor:default}
+#zoomv{width:64px;font-weight:600;font-size:13.5px}
+.card{position:absolute;top:72px;left:50%;translate:-50% 0;width:260px;padding:14px;z-index:8;animation:grow .44s cubic-bezier(.3,1.5,.5,1);transform-origin:top}
+@keyframes grow{from{scale:.6;opacity:0}}
+.row{display:flex;align-items:center;gap:12px;width:100%;height:46px;padding:0 10px;border-radius:14px;text-align:start}
+.row:hover{background:color-mix(in srgb,var(--text) 9%,transparent)}
+.row input{margin-inline-start:auto;width:18px;height:18px;accent-color:var(--accent)}
+.seg{display:flex;gap:4px;padding:4px;border-radius:20px;background:color-mix(in srgb,var(--text) 8%,transparent);margin-bottom:8px}
+.seg button{flex:1;height:34px;border-radius:17px;font-weight:600;font-size:14px}
+.seg button.on{background:var(--bar);box-shadow:0 1px 5px rgba(0,0,0,.18)}
+.ledge{position:absolute;bottom:16px;z-index:6}
+.pen{left:16px;--r:32px;width:64px;height:64px;display:grid;place-items:center}
+.pen .b{width:48px;height:48px;border-radius:24px;background:var(--ink,#d22020);color:#fff}
+.dial{right:16px;height:64px;padding:8px 10px}
+.dial button{width:112px;height:48px;border-radius:24px;font-weight:600;font-size:18px}
+.dial span{color:var(--muted);font-size:14px;font-weight:400}
+.ink{position:absolute;left:16px;bottom:90px;width:268px;max-height:calc(100% - 170px);overflow:auto;padding:14px;z-index:7;animation:grow .44s cubic-bezier(.3,1.5,.5,1);transform-origin:bottom left;overscroll-behavior:contain}
+.ink header{display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.ink header button{color:var(--accent);font-weight:600;padding:4px 8px}
+.ink h4{font-size:12px;color:var(--muted);margin:10px 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.sw{width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.7);box-shadow:0 0 0 1px rgba(0,0,0,.2)}
+.sw.on{outline:3px solid var(--accent);outline-offset:1px}
+.dot{display:block;border-radius:50%;background:currentColor}
+.pad{position:absolute;right:16px;bottom:90px;width:208px;padding:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;z-index:7;animation:grow .3s;transform-origin:bottom right}
+.pad output{grid-column:1/-1;text-align:center;font-weight:600}
+.pad button{height:44px;border-radius:16px;background:color-mix(in srgb,var(--text) 8%,transparent);font-weight:600}
+.hint{position:absolute;left:0;right:0;top:44%;text-align:center;color:var(--muted);pointer-events:none;padding:0 24px}
+@media(min-width:700px){.pill{left:12px;translate:none}.card{left:12px;translate:none}}
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.tile{padding:24px}
+.tile>.ic{width:26px;height:26px;color:var(--accent)}
+.tile p{color:var(--muted);font-size:15px}
+.tile a{display:inline-block;margin-top:14px;color:var(--accent);font-weight:600}
+.tile code{font-size:12.5px;overflow-wrap:anywhere}
+/* themes */
+.themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.th{padding:14px;text-align:start;font-weight:600}
+.th i{display:block;height:64px;border-radius:14px;margin-bottom:10px;border:1px solid rgba(128,128,128,.35)}
+.th[aria-pressed=true]{outline:2px solid var(--accent)}
+/* find */
+.find{padding:20px;max-width:680px}
+.find input{width:100%;height:52px;border-radius:26px;border:1px solid var(--line);background:var(--bar);padding:0 20px;font-size:18px}
+.find ul{list-style:none;margin-top:12px}
+.find li{padding:10px 8px;font-size:1.3rem;line-height:2;border-bottom:1px solid color-mix(in srgb,var(--text) 12%,transparent)}
+.find li.miss{opacity:.3}
+mark{background:rgba(255,220,0,.55);color:inherit;border-radius:4px}
+.words{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.words button{padding:4px 14px;border-radius:99px;border:1px solid var(--line);background:var(--bar)}
+kbd{font:600 13px Figtree,sans-serif;background:var(--bar);border:1px solid var(--line);border-bottom-width:3px;border-radius:7px;padding:2px 7px;white-space:nowrap}
+.keys{display:flex;flex-wrap:wrap;gap:12px 24px;padding:24px}
+footer{padding:40px 0 60px;font-size:14px;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.still *{animation:none!important;transition:none!important}
 </style>
 </head>
 <body>
-
-<header id="top" class="glass" data-refract data-refract-source="#hero-bg">
-  <div class="wrap nav">
-    <a class="brand" href="#top">
-      <svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><rect x="14" y="8" width="72" height="84" rx="10" fill="#F6E7A9" stroke="#C13A2B" stroke-width="6"/><rect x="44" y="40" width="34" height="22" rx="6" fill="#C13A2B"/></svg>
-      ButterPDF
-    </a>
-    <nav class="navlinks">
-      <a href="#features">Features</a>
-      <a href="#showcase">Showcase</a>
-      <a href="#arabic">Arabic &amp; RTL</a>
-      <a href="#download">Download</a>
-      <a href="#star">Code signing</a>
-    </nav>
-    <a class="star-btn" href="https://github.com/Disortion/butterpdf" target="_blank" rel="noopener">
-      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z" /></svg><span class="txt">Star</span><span class="count" id="star-count-nav">–</span>
-    </a>
-  </div>
-</header>
-
-<section class="hero" id="hero-bg">
-  <div class="wrap hero-grid">
-    <div>
-      <h1>One executable.<br><span class="accent">Every PDF.</span></h1>
-      <p class="tag">Built on MuPDF — fast, lightweight, touch-first.</p>
-      <p class="sub">An Edge-inspired reading UI written in Rust for Windows, Linux and Android. No admin rights, no installer bloat, no runtimes — the engine is compiled straight into the binary. Full Arabic/RTL support, whiteboards for the classroom, and ink that feels like a marker.</p>
-      <div class="cta">
-        <a class="btn primary" href="https://github.com/Disortion/butterpdf/releases/latest" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3" />
-  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-  <path d="m7 10 5 5 5-5" /></svg> Download</a>
-        <a class="btn ghost" href="https://github.com/Disortion/butterpdf" target="_blank" rel="noopener"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
-  <path d="M9 18c-4.51 2-5-2-7-2" /></svg> Source on GitHub</a>
-      </div>
-      <div class="os-chips">
-        <span class="chip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2" />
-  <line x1="8" x2="16" y1="21" y2="21" />
-  <line x1="12" x2="12" y1="17" y2="21" /></svg> Windows 10/11</span>
-        <span class="chip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19h8" />
-  <path d="m4 17 6-6-6-6" /></svg> Linux — X11 &amp; Wayland</span>
-        <span class="chip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
-  <path d="M12 18h.01" /></svg> Android (arm64)</span>
-        <span class="chip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2" ry="2" />
-  <line x1="12" x2="12.01" y1="18" y2="18" /></svg> Interactive whiteboards</span>
-      </div>
-    </div>
-    <div class="mock-wrap">
-      <div class="mock float">
-        <div class="strip">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg> <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg> <span style="font-size:.75rem">115%</span> <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg> <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6" />
-  <path d="m21 3-7 7" />
-  <path d="m3 21 7-7" />
-  <path d="M9 21H3v-6" /></svg>
-          <span class="title" style="margin-left:auto;font-size:.75rem;color:var(--label-2)">physics-12.pdf</span>
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34" />
-  <circle cx="11" cy="11" r="8" /></svg> <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z" />
-  <path d="m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18" />
-  <path d="m2.3 2.3 7.286 7.286" />
-  <circle cx="11" cy="11" r="2" /></svg> <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>
-        </div>
-        <div class="page">
-          <div class="line w90"></div><div class="line w70"></div><div class="line w80"></div>
-          <div class="line w90"></div><div class="line w60"></div>
-          <div class="line w80"></div><div class="line w70"></div>
-          <svg class="ink-anim" viewBox="0 0 320 160" preserveAspectRatio="none"><path d="M30 30 C 80 10, 120 60, 170 40 S 260 90, 290 60 M 40 90 C 100 120, 150 80, 210 110 S 280 130, 290 120"/></svg>
-        </div>
-        <span class="pen-dock"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z" />
-  <path d="m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18" />
-  <path d="m2.3 2.3 7.286 7.286" />
-  <circle cx="11" cy="11" r="2" /></svg></span>
-        <span class="dial glass"><b id="dial-num">1</b> / 24</span>
-      </div>
-    </div>
-  </div>
-</section>
-
-<div class="stats">
-  <div class="wrap">
-    <div class="stat"><div class="n" data-count="600" data-suffix="%">0</div><div class="l">max pinch zoom (10%–600%)</div></div>
-    <div class="stat"><div class="n" data-count="8" data-prefix="≤" data-suffix="%">0</div><div class="l">of installed RAM, ever</div></div>
-    <div class="stat"><div class="n" data-count="44" data-prefix="≥" data-suffix="px">0</div><div class="l">touch targets, finger + pen</div></div>
-    <div class="stat"><div class="n" data-count="1">0</div><div class="l">executable — engine included</div></div>
-  </div>
+<div id="ambient" aria-hidden="true">
+<i style="--c:110 150 255;left:10%;top:15%"></i><i style="--c:255 130 175;left:95%;top:30%;animation-delay:-8s"></i>
+<i style="--c:90 215 195;left:15%;top:80%;animation-delay:-15s"></i><i style="--c:255 185 100;left:85%;top:85%;animation-delay:-21s"></i>
+<b style="--c:110 150 255;left:28%;top:30%;width:52px;height:52px"></b><b style="--c:255 130 175;left:72%;top:50%;width:80px;height:80px;animation-delay:-5s"></b><b style="--c:90 215 195;left:20%;top:62%;width:36px;height:36px;animation-delay:-9s"></b>
 </div>
 
-<section id="features">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <span class="kicker"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" /></svg> Features</span>
-      <h2>Everything a reader needs. Nothing it doesn't.</h2>
-      <p>Classroom and meeting-room machines are locked down and aging. ButterPDF is built to open instantly there — and to stay out of your way.</p>
+<nav class="g" data-lens aria-label="Main">
+  <a href="#top" aria-label="ButterPDF home"><img src="icon.svg" alt=""></a>
+  <a href="#try">Try it</a><a href="#features">Features</a><a class="wide" href="#arabic">Arabic</a><a href="#download">Download</a>
+  <button id="themeBtn" aria-label="Next theme" data-i="Palette"></button>
+</nav>
+
+<main id="top">
+<div class="hero wrap">
+  <div class="g badge press" data-lens><span class="ring"></span><span class="ring"></span><img src="icon.svg" alt="ButterPDF icon"></div>
+  <h1>ButterPDF</h1>
+  <p class="tag">Read, annotate and sketch.</p>
+  <div class="cta">
+    <a class="g btn primary press" href="#download"><span data-i="Save"></span>Download</a>
+    <a class="g btn press" data-lens href="#try"><span data-i="Pen"></span>Whiteboard</a>
+  </div>
+  <p class="fine">Windows, Linux and Android · built on MuPDF · AGPL-3.0 · <span id="ver">v10.5.0</span></p>
+</div>
+
+<section id="try" class="wrap">
+  <h2>Try the controls</h2>
+  <p class="lead">A browser sketch of the Liquid Glass interface: the tool pill on top, the pen bottom-left, the page dial bottom-right. Draw on it.</p>
+  <div class="app" id="app">
+    <canvas id="board" aria-label="Drawing surface"></canvas>
+    <p class="hint" id="hint">Draw here</p>
+    <div class="g pill" data-lens>
+      <button class="b" data-i="Open" id="bOpen" aria-label="Open a PDF"></button>
+      <button class="b" data-i="Undo" id="undo" aria-label="Undo" disabled></button>
+      <button class="b" data-i="Redo" id="redo" aria-label="Redo" disabled></button>
+      <button class="b" id="zoomv" aria-label="Zoom">100%</button>
+      <button class="b" data-i="Search" id="bFind" aria-label="Find"></button>
+      <button class="b" id="more" aria-label="More">•••</button>
     </div>
-    <div class="grid">
-      <div class="card reveal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-  <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-  <path d="M10 9H8" />
-  <path d="M16 13H8" />
-  <path d="M16 17H8" /></svg><h3>Edge-style reader</h3><p>Slim top strip, continuous pages, document tabs, side find panel — familiar to anyone who has used Edge's built-in reader, at a fraction of the memory.</p></div>
-      <div class="card reveal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h20" />
-  <path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3" />
-  <path d="m7 21 5-5 5 5" /></svg><h3>Whiteboards</h3><p>One button flips to an infinite dot-grid writing surface. Boards A, B, C… each keep their own ink and view, and everything saves automatically.</p></div>
-      <div class="card reveal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z" />
-  <path d="m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18" />
-  <path d="m2.3 2.3 7.286 7.286" />
-  <circle cx="11" cy="11" r="2" /></svg><h3>Pen &amp; shapes</h3><p>Pressure-sensitive ink, highlighter, and line/arrow/rect/circle/star/heart/cloud shapes with connect-dots snapping. Undo &amp; redo built in.</p></div>
-      <div class="card reveal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2" />
-  <path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2" />
-  <path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8" />
-  <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" /></svg><h3>Touch first</h3><p>Pinch-zoom, two-finger pan with one-euro filtering, palm rejection, long-press. Tested on StarBoard interactive whiteboards.</p></div>
-      <div class="card reveal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" />
-  <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
-  <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></svg><h3>Document tabs</h3><p>Open a second PDF and a tab strip grows under the top bar. Parked tabs sleep with a small cache, so a handful of PDFs still start instantly.</p></div>
-      <div class="card reveal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34" />
-  <circle cx="11" cy="11" r="8" /></svg><h3>BiDi-aware find</h3><p>Search inside Arabic documents: matches with or without harakat and tatweel, presentation forms, logical and visual order, Arabic-Indic digits either way.</p></div>
-      <div class="card reveal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z" />
-  <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
-  <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
-  <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
-  <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" /></svg><h3>Four themes</h3><p>Paper, Board, Sepia and Midnight — colour cards on the settings page, applied immediately, persisted in settings.json.</p></div>
-      <div class="card reveal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" /></svg><h3>Smooth tiled rendering</h3><p>GPU texture tiles on worker threads with an LRU cache — panning and pinch-zoom from 10% to 600% never block the UI, even on weak integrated GPUs.</p></div>
-      <div class="card reveal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z" />
-  <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
-  <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
-  <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
-  <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" /></svg><h3>Idle = zero CPU</h3><p>The screen only repaints while something is moving. Background prefetch rasterizes the next page while you read — a page turn lands on pixels already there.</p></div>
+    <div class="g panel card" id="zoomCard" hidden>
+      <button class="row" data-z="in"><span data-i="ZoomIn"></span>Zoom in</button>
+      <button class="row" data-z="out"><span data-i="ZoomOut"></span>Zoom out</button>
+      <button class="row" data-z="one"><span data-i="File"></span>Actual size</button>
+      <button class="row" data-z="width"><span data-i="FitWidth"></span>Fit width</button>
+      <button class="row" data-z="page"><span data-i="FitPage"></span>Fit page</button>
     </div>
+    <div class="g panel card" id="moreCard" hidden>
+      <div class="seg"><button data-s="pdf">PDF</button><button data-s="wb" class="on">Whiteboard</button></div>
+      <label class="row">Reduce transparency<input type="checkbox" data-a="frost"></label>
+      <label class="row">Increase contrast<input type="checkbox" data-a="contrast"></label>
+      <label class="row">Reduce motion<input type="checkbox" data-a="still"></label>
+    </div>
+    <div class="g panel ink" id="inkCard" hidden>
+      <header>Ink <button id="done">Done</button></header>
+      <h4>Draw</h4><div class="chips" id="draw"></div>
+      <h4>Shapes</h4><div class="chips" id="shapes"></div>
+      <h4>Colour</h4><div class="chips" id="colors"></div>
+      <h4>Size</h4><div class="chips" id="sizes"></div>
+    </div>
+    <div class="g ledge pen press" data-lens><button class="b" data-i="Pen" id="penBtn" aria-label="Pen: choose a tool, colour and size"></button></div>
+    <div class="g pad panel" id="pad" hidden></div>
+    <div class="g ledge dial press" data-lens><button id="dial" aria-label="Go to page">1 <span>/ 24</span></button></div>
   </div>
 </section>
 
-<section id="showcase" class="showcase">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <span class="kicker"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2" />
-  <line x1="8" x2="16" y1="21" y2="21" />
-  <line x1="12" x2="12" y1="17" y2="21" /></svg> Showcase</span>
-      <h2>The reader, in its four moods</h2>
-      <p>The same chrome you get in the app — top strip, cream canvas, pen dock bottom-left, page dial bottom-right. Try the themes; the app switches the same way, instantly.</p>
-    </div>
-    <div class="app reveal" id="app">
-      <div class="top">
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg> <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg> <span style="font-size:.72rem">100%</span> <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg> <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6" />
-  <path d="m21 3-7 7" />
-  <path d="m3 21 7-7" />
-  <path d="M9 21H3v-6" /></svg> <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-  <path d="M3 3v5h5" /></svg> <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-  <path d="M3 3v5h5" /></svg>
-        <span class="title">physics-12.pdf</span>
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34" />
-  <circle cx="11" cy="11" r="8" /></svg> <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h20" />
-  <path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3" />
-  <path d="m7 21 5-5 5 5" /></svg> <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>
-      </div>
-      <div class="body">
-        <div class="find glass"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2v4a2 2 0 0 0 2 2h4" />
-  <path d="M4.268 21a2 2 0 0 0 1.727 1H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3" />
-  <path d="m9 18-1.5-1.5" />
-  <circle cx="5" cy="14" r="3" /></svg> <span id="typed-find"></span></div>
-        <div class="pg">
-          <div class="line w90"></div><div class="line ar-line" style="width:85%"></div><div class="line ar-line" style="width:70%"></div>
-          <div class="line w80"></div><div class="line ar-line" style="width:78%"></div>
-          <div class="line w60"></div><div class="line w90"></div><div class="line w70"></div>
-          <svg class="ink" viewBox="0 0 340 130" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><path d="M250 25 C 300 5, 330 55, 320 95 M 240 60 C 285 95, 320 70, 335 85"/></svg>
-        </div>
-        <div class="bottom-dock"><span class="penb"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z" />
-  <path d="m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18" />
-  <path d="m2.3 2.3 7.286 7.286" />
-  <circle cx="11" cy="11" r="2" /></svg></span></div>
-        <span class="pgd glass"><b id="dial2">7</b> <i>/ 24</i></span>
-      </div>
-    </div>
-    <div class="themes">
-      <button class="tcard active" data-theme="paper"><span class="sw" style="background:#FAF9F7"></span>Paper</button>
-      <button class="tcard" data-theme="board"><span class="sw" style="background:#153B44"></span>Board</button>
-      <button class="tcard" data-theme="sepia"><span class="sw" style="background:#EFE6D3"></span>Sepia</button>
-      <button class="tcard" data-theme="midnight"><span class="sw" style="background:#181F2D"></span>Midnight</button>
-    </div>
+<section id="features" class="wrap">
+  <h2>Made for the board</h2>
+  <p class="lead">For classroom and meeting-room machines: no administrator rights, and the PDF engine is compiled in.</p>
+  <div class="grid">
+    <article class="g panel tile"><span data-i="Board"></span><h3>Whiteboards</h3><p>An infinite dot-grid plane. Boards A, B, C… each keep their own colour, view and undo history, and save automatically.</p></article>
+    <article class="g panel tile"><span data-i="Pen"></span><h3>Pen and shapes</h3><p>Pressure-sensitive pen, marker, highlighter, a text-row highlighter, nine shapes with connect dots, and an eraser.</p></article>
+    <article class="g panel tile"><span data-i="File"></span><h3>Document tabs</h3><p>A second PDF brings a floating tab strip. Each tab keeps its scroll, zoom, ink and find results.</p></article>
+    <article class="g panel tile"><span data-i="FitPage"></span><h3>Crisp tiled rendering</h3><p>Worker threads, a 32 MiB tile cache and background prefetch. Zoom from 10% to 600%.</p></article>
+    <article class="g panel tile"><span data-i="Snap"></span><h3>Touch first</h3><p>Pinch-zoom, filtered two-finger pan and palm rejection, with finger-sized targets. Tuned for StarBoard.</p></article>
+    <article class="g panel tile"><span data-i="Shield"></span><h3>Two interfaces</h3><p>Liquid Glass or Classic, switched in Settings. Glass needs a GPU with Vulkan, DirectX 12 or Metal; Classic runs on OpenGL.</p></article>
   </div>
 </section>
 
-<section id="arabic" class="arabic">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <span class="kicker"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16" />
-  <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2" />
-  <path d="M9 20h6" /></svg> Arabic &amp; RTL</span>
-      <h2>Arabic is a first-class citizen</h2>
-      <p>Noto Sans Arabic is embedded for UI text, search matches harakat-less queries, and results snippets render joined correctly — even in PDFs whose text layer is stored in visual order.</p>
-    </div>
-    <div class="box reveal">
-      <div class="demo-field"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34" />
-  <circle cx="11" cy="11" r="8" /></svg> <span id="typed-ar" style="flex:1"></span><span class="ic" style="opacity:.4"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01" />
-  <path d="M12 12h.01" />
-  <path d="M14 8h.01" />
-  <path d="M16 12h.01" />
-  <path d="M18 8h.01" />
-  <path d="M6 8h.01" />
-  <path d="M7 16h10" />
-  <path d="M8 12h.01" />
-  <rect width="20" height="16" x="2" y="4" rx="2" /></svg></span></div>
-      <p class="sample"><span id="ar-demo"></span><br><span class="u">finds كِتابٌ and كتاب and بياتك-order files alike — harakat, tatweel and presentation forms folded on both sides.</span></p>
-    </div>
+<section class="wrap">
+  <h2>Four themes</h2>
+  <p class="lead">The same palettes as the app. Pick one and the whole page changes.</p>
+  <div class="themes">
+    <button class="g panel th press" data-t="light"><i style="background:linear-gradient(135deg,#FAF9F7 50%,#C13A2B 50%)"></i>Light</button>
+    <button class="g panel th press" data-t="dark"><i style="background:linear-gradient(135deg,#262320 50%,#E8654F 50%)"></i>Dark</button>
+    <button class="g panel th press" data-t="sepia"><i style="background:linear-gradient(135deg,#EFE6D3 50%,#8B5E3C 50%)"></i>Sepia</button>
+    <button class="g panel th press" data-t="midnight"><i style="background:linear-gradient(135deg,#181F2D 50%,#818CF8 50%)"></i>Midnight</button>
   </div>
 </section>
 
-<section id="download">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <span class="kicker"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3" />
-  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-  <path d="m7 10 5 5 5-5" /></svg> Download</span>
-      <h2>Grab it from GitHub Releases</h2>
-      <p>Every build is one self-contained executable with the MuPDF engine compiled in. Pick your platform — the latest release has all of them.</p>
-    </div>
-    <div class="plats">
-      <div class="plat reveal">
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2" />
-  <line x1="8" x2="16" y1="21" y2="21" />
-  <line x1="12" x2="12" y1="17" y2="21" /></svg><h3>Windows</h3>
-        <p>Recommended: per-user setup <b>.exe</b> (no admin prompt). Also a silent <b>.msi</b> for IT rollouts and a portable <b>.zip</b> that runs from a USB stick.</p>
-        <a href="https://github.com/Disortion/butterpdf/releases/latest" target="_blank" rel="noopener">Get Windows builds <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" />
-  <path d="m12 5 7 7-7 7" /></svg></a>
-      </div>
-      <div class="plat reveal">
-        <span class="new">NEW</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19h8" />
-  <path d="m4 17 6-6-6-6" /></svg><h3>Linux</h3>
-        <p>Portable <b>tar.gz</b> — extract anywhere and run <code>./butterpdf</code>. Works on X11 and Wayland, engine and fonts inside the binary. Ships a <code>.desktop</code> file for your app menu.</p>
-        <a href="https://github.com/Disortion/butterpdf/releases/latest" target="_blank" rel="noopener">Get the Linux build <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" />
-  <path d="m12 5 7 7-7 7" /></svg></a>
-      </div>
-      <div class="plat reveal">
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
-  <path d="M12 18h.01" /></svg><h3>Android</h3>
-        <p>One native <b>.apk</b> for arm64 phones, tablets and IWB panels — the same UI as desktop, one thumb away. Registers for “Open with → ButterPDF”.</p>
-        <a href="https://github.com/Disortion/butterpdf/releases/latest" target="_blank" rel="noopener">Get the APK <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" />
-  <path d="m12 5 7 7-7 7" /></svg></a>
-      </div>
-    </div>
+<section id="arabic" class="wrap">
+  <h2>Find that reads Arabic</h2>
+  <p class="lead">Matches with or without harakat and tatweel, folds presentation forms, and treats ٢٠٢٤ and 2024 alike. The app also has an on-screen Arabic and Latin keyboard.</p>
+  <div class="g panel find">
+    <input id="q" class="ar" dir="auto" value="كتاب" aria-label="Search the sample lines">
+    <div class="words"><button class="ar">كتاب</button><button class="ar">الموجات</button><button>2024</button><button>physics</button></div>
+    <ul class="ar" id="hits"><li dir="rtl">هٰذا كِتَابُ الفيزياء</li><li dir="rtl">الفصل الثالث: المَوْجَات</li><li dir="rtl">العام الدراسي ٢٠٢٤</li><li dir="rtl">كتـــاب النشاط</li><li dir="ltr">Physics, grade 12</li></ul>
   </div>
 </section>
 
-<section id="star">
-  <div class="wrap">
-    <div class="codesign reveal">
-      <span class="kicker"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z" /></svg> Star the repo</span>
-      <h2>Help ButterPDF get code-signed</h2>
-      <p>Windows SmartScreen currently shows a warning because the builds are unsigned — a code-signing certificate costs real money. Stars don't pay for it directly, but they put the project on the map, attract contributors, and make the case that a small, fast, no-admin PDF reader deserves to exist alongside the giants.</p>
-      <div class="big">
-        <a class="big-star" href="https://github.com/Disortion/butterpdf" target="_blank" rel="noopener">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z" /></svg>
-          Star on GitHub <span class="count" id="star-count-cta" style="background:rgba(0,0,0,.08);padding:2px 10px;border-radius:99px;font-variant-numeric:tabular-nums">–</span>
-        </a>
-        <a class="big-star later" href="https://github.com/Disortion/butterpdf/releases/latest" target="_blank" rel="noopener">Get the latest release</a>
-      </div>
-      <div class="reasons">
-        <div class="reason"><b><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" /></svg> Fast by design</b>One binary, engine compiled in, idle CPU at zero. A star says performance matters to you too.</div>
-        <div class="reason"><b><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg> Classroom-first</b>Built for locked-down school machines where Adobe and Edge can't go. A star helps teachers find it.</div>
-        <div class="reason"><b><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" /></svg> Arabic done right</b>BiDi-aware search, harakat folding, visual-order PDFs. A star says correctness in every language counts.</div>
-        <div class="reason"><b><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" /><path d="M9 18c-4.51 2-5-2-7-2" /></svg> Open source, AGPL</b>Free forever, engine and all. A star keeps independent software like this alive.</div>
-      </div>
-    </div>
+<section id="download" class="wrap">
+  <h2>Download</h2>
+  <p class="lead">From GitHub Releases. Desktop packages include both interfaces; the APK holds both in one library.</p>
+  <div class="grid">
+    <article class="g panel tile"><h3>Windows</h3><p>Per-user installer (no admin), silent MSI for IT, or a portable ZIP for a USB stick.</p><p><code>ButterPDF-Setup-vX.Y.Z.exe<br>ButterPDF-X.Y.Z-x64.msi<br>ButterPDF-X.Y.Z-win-x64-portable.zip</code></p><a href="https://github.com/Disortion/butterpdf/releases/latest">Get Windows builds →</a></article>
+    <article class="g panel tile"><h3>Linux</h3><p>Extract and run <code>./butterpdf</code> on X11 or Wayland. A desktop file is included.</p><p><code>ButterPDF-X.Y.Z-linux-x64-portable.tar.gz</code></p><a href="https://github.com/Disortion/butterpdf/releases/latest">Get the Linux build →</a></article>
+    <article class="g panel tile"><h3>Android</h3><p>One native APK for arm64 phones, tablets and panels. Opens PDFs from “Open with”.</p><p><code>ButterPDF-X.Y.Z-android-aarch64-release.apk</code></p><a href="https://github.com/Disortion/butterpdf/releases/latest">Get the APK →</a></article>
   </div>
 </section>
 
-<footer>
-  <div class="wrap">
-    <span>ButterPDF — one executable, every PDF. Built on MuPDF.</span>
-    <span>
-      <a href="https://github.com/Disortion/butterpdf" target="_blank" rel="noopener">GitHub</a> ·
-      <a href="https://github.com/Disortion/butterpdf/releases/latest" target="_blank" rel="noopener">Releases</a> ·
-      <a href="https://github.com/Disortion/butterpdf/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0</a>
-    </span>
+<section class="wrap">
+  <h2>Keyboard</h2>
+  <p class="lead">Optional: the page dial and find both work by touch.</p>
+  <div class="g panel keys">
+    <span><kbd>Ctrl+O</kbd> open</span><span><kbd>Ctrl+T</kbd> new tab</span><span><kbd>Ctrl+W</kbd> close tab</span><span><kbd>Ctrl+Tab</kbd> next tab</span><span><kbd>Ctrl+Plus/−</kbd> zoom</span><span><kbd>PgUp/PgDn</kbd> pages</span><span><kbd>Ctrl+F</kbd> find</span><span><kbd>Ctrl+G</kbd> go to page</span><span><kbd>Ctrl+B</kbd> whiteboard</span><span><kbd>Ctrl+,</kbd> settings</span><span><kbd>Esc</kbd> close find</span>
   </div>
-</footer>
+</section>
+
+<section class="wrap">
+  <div class="g panel tile">
+    <h2>Help get ButterPDF code-signed</h2>
+    <p>The Windows builds are unsigned, so Windows shows “Unknown publisher”. A code-signing certificate costs real money. Stars don’t pay for it directly, but they put the project on the map and attract contributors.</p>
+    <div class="cta" style="justify-content:flex-start;margin-bottom:0"><a class="g btn primary press" style="margin:0;color:var(--on)" href="https://github.com/Disortion/butterpdf"><span data-i="Star"></span>Star on GitHub <span id="stars"></span></a></div>
+  </div>
+</section>
+</main>
+
+<footer class="wrap">ButterPDF · AGPL-3.0 · <a href="https://github.com/Disortion/butterpdf">Source</a> · engine: <a href="https://mupdf.com">MuPDF</a> · UI: <a href="https://github.com/emilk/egui">egui</a> · fonts: Figtree, Outfit, Noto Sans Arabic (OFL) · icons: <a href="https://lucide.dev">Lucide</a></footer>
+<svg id="defs" width="0" height="0" style="position:absolute" aria-hidden="true"></svg>
 
 <script>
-/* ============================================================================
-   Liquid Glass refraction (lensing) — from apple-liquid-glass-skill
-   (github.com/xenitV1/liquid-glass-skill, assets/refraction.js)
-   Backdrop mode bends the live page behind the glass in Chromium; mirror
-   mode bends a copy of data-refract-source in Safari/Firefox. Everything
-   is skipped under prefers-reduced-transparency.
-   ========================================================================== */
-(function(){
-  'use strict';
-  var SVG_NS='http://www.w3.org/2000/svg';
-  var count=0, defs=null;
-  var observed=new WeakMap();
+const ICONS={"Open": "M6 14 L7.5 11.1 L7.93 10.53 L8.54 10.14 L9.24 10 L20 10 L20.71 10.13 L21.34 10.51 L21.78 11.08 L21.99 11.78 L21.94 12.5 L20.4 18.5 L20.13 19.1 L19.68 19.59 L19.1 19.9 L18.45 20 L4 20 L3.38 19.9 L2.82 19.62 L2.38 19.18 L2.1 18.62 L2 18 L2 5 L2.1 4.38 L2.38 3.82 L2.82 3.38 L3.38 3.1 L4 3 L7.9 3 L8.55 3.1 L9.14 3.42 L9.59 3.9 L10.4 5.1 L10.85 5.58 L11.42 5.89 L12.07 6 L18 6 L18.62 6.1 L19.18 6.38 L19.62 6.82 L19.9 7.38 L20 8 L20 10", "Search": "M21 21 L16.66 16.66M19 11 L18.73 13.07 L17.93 15 L16.66 16.66 L15 17.93 L13.07 18.73 L11 19 L8.93 18.73 L7 17.93 L5.34 16.66 L4.07 15 L3.27 13.07 L3 11 L3.27 8.93 L4.07 7 L5.34 5.34 L7 4.07 L8.93 3.27 L11 3 L13.07 3.27 L15 4.07 L16.66 5.34 L17.93 7 L18.73 8.93 L19 11", "Close": "M18 6 L6 18M6 6 L18 18", "Settings": "M9.67 4.14 L9.87 3.4 L10.29 2.76 L10.89 2.29 L11.62 2.05 L12.38 2.05 L13.11 2.29 L13.71 2.76 L14.13 3.4 L14.33 4.14 L14.51 4.86 L14.91 5.49 L15.49 5.96 L16.19 6.22 L16.93 6.25 L17.65 6.05 L18.39 5.85 L19.15 5.9 L19.85 6.19 L20.43 6.7 L20.81 7.36 L20.95 8.11 L20.86 8.86 L20.52 9.54 L19.98 10.08 L19.45 10.6 L19.1 11.26 L18.98 12 L19.1 12.73 L19.45 13.4 L19.98 13.91 L20.52 14.45 L20.86 15.14 L20.95 15.89 L20.81 16.64 L20.43 17.3 L19.85 17.8 L19.15 18.1 L18.39 18.15 L17.65 17.95 L16.93 17.75 L16.19 17.78 L15.49 18.04 L14.91 18.51 L14.51 19.14 L14.33 19.86 L14.13 20.6 L13.71 21.24 L13.11 21.7 L12.38 21.95 L11.62 21.95 L10.89 21.7 L10.29 21.24 L9.87 20.6 L9.67 19.86 L9.49 19.14 L9.09 18.51 L8.51 18.04 L7.81 17.78 L7.07 17.75 L6.35 17.95 L5.62 18.15 L4.85 18.1 L4.15 17.8 L3.58 17.3 L3.19 16.64 L3.04 15.89 L3.14 15.14 L3.48 14.45 L4.02 13.91 L4.55 13.4 L4.9 12.73 L5.02 12 L4.9 11.26 L4.55 10.6 L4.02 10.08 L3.48 9.54 L3.15 8.86 L3.05 8.11 L3.19 7.36 L3.58 6.7 L4.15 6.2 L4.85 5.9 L5.61 5.85 L6.35 6.05 L7.07 6.25 L7.81 6.22 L8.51 5.96 L9.09 5.49 L9.49 4.86 L9.67 4.14M15 12 L14.9 12.78 L14.6 13.5 L14.12 14.12 L13.5 14.6 L12.78 14.9 L12 15 L11.22 14.9 L10.5 14.6 L9.88 14.12 L9.4 13.5 L9.1 12.78 L9 12 L9.1 11.22 L9.4 10.5 L9.88 9.88 L10.5 9.4 L11.22 9.1 L12 9 L12.78 9.1 L13.5 9.4 L14.12 9.88 L14.6 10.5 L14.9 11.22 L15 12", "Share": "M12 2 L12 15M16 6 L12 2 L8 6M4 12 L4 20 L4.1 20.62 L4.38 21.18 L4.82 21.62 L5.38 21.9 L6 22 L18 22 L18.62 21.9 L19.18 21.62 L19.62 21.18 L19.9 20.62 L20 20 L20 12", "Board": "M2 3 L22 3M21 3 L21 14 L20.9 14.62 L20.62 15.18 L20.18 15.62 L19.62 15.9 L19 16 L5 16 L4.38 15.9 L3.82 15.62 L3.38 15.18 L3.1 14.62 L3 14 L3 3M7 21 L12 16 L17 21", "Palette": "M12 22 L8.91 21.51 L6.12 20.09 L3.91 17.88 L2.49 15.09 L2 12 L2.49 8.91 L3.91 6.12 L6.12 3.91 L8.91 2.49 L12 2 L15.09 2.44 L17.88 3.72 L20.09 5.71 L21.51 8.22 L22 11 L21.75 12.54 L21.05 13.94 L19.94 15.04 L18.55 15.76 L17 16 L14.75 16 L14.21 16.09 L13.71 16.34 L13.33 16.73 L13.08 17.22 L13 17.77 L13.09 18.31 L13.35 18.8 L13.65 19.2 L13.91 19.69 L14 20.23 L13.92 20.78 L13.67 21.27 L13.29 21.66 L12.79 21.91 L12.25 22 L12 22M14 6.5 L13.98 6.63 L13.93 6.75 L13.85 6.85 L13.75 6.93 L13.63 6.98 L13.5 7 L13.37 6.98 L13.25 6.93 L13.15 6.85 L13.07 6.75 L13.02 6.63 L13 6.5 L13.02 6.37 L13.07 6.25 L13.15 6.15 L13.25 6.07 L13.37 6.02 L13.5 6 L13.63 6.02 L13.75 6.07 L13.85 6.15 L13.93 6.25 L13.98 6.37 L14 6.5M18 10.5 L17.98 10.63 L17.93 10.75 L17.85 10.85 L17.75 10.93 L17.63 10.98 L17.5 11 L17.37 10.98 L17.25 10.93 L17.15 10.85 L17.07 10.75 L17.02 10.63 L17 10.5 L17.02 10.37 L17.07 10.25 L17.15 10.15 L17.25 10.07 L17.37 10.02 L17.5 10 L17.63 10.02 L17.75 10.07 L17.85 10.15 L17.93 10.25 L17.98 10.37 L18 10.5M7 12.5 L6.98 12.63 L6.93 12.75 L6.85 12.85 L6.75 12.93 L6.63 12.98 L6.5 13 L6.37 12.98 L6.25 12.93 L6.15 12.85 L6.07 12.75 L6.02 12.63 L6 12.5 L6.02 12.37 L6.07 12.25 L6.15 12.15 L6.25 12.07 L6.37 12.02 L6.5 12 L6.63 12.02 L6.75 12.07 L6.85 12.15 L6.93 12.25 L6.98 12.37 L7 12.5M9 7.5 L8.98 7.63 L8.93 7.75 L8.85 7.85 L8.75 7.93 L8.63 7.98 L8.5 8 L8.37 7.98 L8.25 7.93 L8.15 7.85 L8.07 7.75 L8.02 7.63 L8 7.5 L8.02 7.37 L8.07 7.25 L8.15 7.15 L8.25 7.07 L8.37 7.02 L8.5 7 L8.63 7.02 L8.75 7.07 L8.85 7.15 L8.93 7.25 L8.98 7.37 L9 7.5", "ZoomIn": "M19 11 L18.73 13.07 L17.93 15 L16.66 16.66 L15 17.93 L13.07 18.73 L11 19 L8.93 18.73 L7 17.93 L5.34 16.66 L4.07 15 L3.27 13.07 L3 11 L3.27 8.93 L4.07 7 L5.34 5.34 L7 4.07 L8.93 3.27 L11 3 L13.07 3.27 L15 4.07 L16.66 5.34 L17.93 7 L18.73 8.93 L19 11M21 21 L16.65 16.65M11 8 L11 14M8 11 L14 11", "ZoomOut": "M19 11 L18.73 13.07 L17.93 15 L16.66 16.66 L15 17.93 L13.07 18.73 L11 19 L8.93 18.73 L7 17.93 L5.34 16.66 L4.07 15 L3.27 13.07 L3 11 L3.27 8.93 L4.07 7 L5.34 5.34 L7 4.07 L8.93 3.27 L11 3 L13.07 3.27 L15 4.07 L16.66 5.34 L17.93 7 L18.73 8.93 L19 11M21 21 L16.65 16.65M8 11 L14 11", "FitWidth": "M18 8 L22 12 L18 16M2 12 L22 12M6 8 L2 12 L6 16", "FitPage": "M3 7 L3 5 L3.1 4.38 L3.38 3.82 L3.82 3.38 L4.38 3.1 L5 3 L7 3M17 3 L19 3 L19.62 3.1 L20.18 3.38 L20.62 3.82 L20.9 4.38 L21 5 L21 7M21 17 L21 19 L20.9 19.62 L20.62 20.18 L20.18 20.62 L19.62 20.9 L19 21 L17 21M7 21 L5 21 L4.38 20.9 L3.82 20.62 L3.38 20.18 L3.1 19.62 L3 19 L3 17", "Pen": "M21.17 6.81 L21.74 6.01 L21.99 5.07 L21.9 4.09 L21.49 3.2 L20.8 2.51 L19.91 2.1 L18.94 2.01 L17.99 2.26 L17.19 2.83 L3.84 16.17 L3.54 16.56 L3.34 17 L2.02 21.36 L2 21.53 L2.04 21.71 L2.15 21.85 L2.29 21.95 L2.47 22 L2.64 21.98 L7 20.66 L7.44 20.46 L7.83 20.16 L21.17 6.81", "Marker": "M10 2 L10 4M14 2 L14 6M17 2 L17.31 2.05 L17.59 2.19 L17.81 2.41 L17.95 2.69 L18 3 L18 12 L6 12 L6 3 L6.05 2.69 L6.19 2.41 L6.41 2.19 L6.69 2.05 L7 2 L17 2M6 12 L5.69 12.05 L5.41 12.19 L5.19 12.41 L5.05 12.69 L5 13 L5 14 L5.1 14.62 L5.38 15.18 L5.82 15.62 L6.38 15.9 L7 16 L9 16 L9.31 16.05 L9.59 16.19 L9.81 16.41 L9.95 16.69 L10 17 L10 19.9 L10.1 20.52 L10.38 21.08 L10.82 21.52 L11.38 21.8 L12 21.9 L12.62 21.8 L13.18 21.52 L13.62 21.08 L13.9 20.52 L14 19.9 L14 17 L14.05 16.69 L14.19 16.41 L14.41 16.19 L14.69 16.05 L15 16 L17 16 L17.62 15.9 L18.18 15.62 L18.62 15.18 L18.9 14.62 L19 14 L19 13 L18.95 12.69 L18.81 12.41 L18.59 12.19 L18.31 12.05 L18 12", "Highlighter": "M9 11 L3 17 L3 20 L12 20 L15 17M22 12 L17.4 16.6 L16.76 17.02 L16 17.17 L15.24 17.02 L14.6 16.6 L9.4 11.4 L8.98 10.76 L8.83 10 L8.98 9.24 L9.4 8.6 L14 4", "TextSelect": "M14 21 L15 21M14 3 L15 3M19 3 L19.62 3.1 L20.18 3.38 L20.62 3.82 L20.9 4.38 L21 5M21 14 L21 15M21 19 L20.9 19.62 L20.62 20.18 L20.18 20.62 L19.62 20.9 L19 21M21 9 L21 10M3 14 L3 15M3 9 L3 10M5 21 L4.38 20.9 L3.82 20.62 L3.38 20.18 L3.1 19.62 L3 19M5 3 L4.38 3.1 L3.82 3.38 L3.38 3.82 L3.1 4.38 L3 5M7 12 L17 12M7 16 L13 16M7 8 L15 8M9 21 L10 21M9 3 L10 3", "Line": "M22 2 L2 22", "Rectangle": "M20 5 L20.52 5.07 L21 5.27 L21.41 5.59 L21.73 6 L21.93 6.48 L22 7 L22 17 L21.93 17.52 L21.73 18 L21.41 18.41 L21 18.73 L20.52 18.93 L20 19 L4 19 L3.48 18.93 L3 18.73 L2.59 18.41 L2.27 18 L2.07 17.52 L2 17 L2 7 L2.07 6.48 L2.27 6 L2.59 5.59 L3 5.27 L3.48 5.07 L4 5 L20 5", "Circle": "M22 12 L21.66 14.59 L20.66 17 L19.07 19.07 L17 20.66 L14.59 21.66 L12 22 L9.41 21.66 L7 20.66 L4.93 19.07 L3.34 17 L2.34 14.59 L2 12 L2.34 9.41 L3.34 7 L4.93 4.93 L7 3.34 L9.41 2.34 L12 2 L14.59 2.34 L17 3.34 L19.07 4.93 L20.66 7 L21.66 9.41 L22 12", "Triangle": "M13.73 4 L13.28 3.47 L12.68 3.12 L12 3 L11.32 3.12 L10.72 3.47 L10.27 4 L2.27 18 L2.03 18.65 L2.03 19.35 L2.27 20 L2.71 20.53 L3.32 20.88 L4 21 L20 21 L20.68 20.88 L21.29 20.53 L21.73 20 L21.97 19.35 L21.97 18.65 L21.73 18 L13.73 4", "Diamond": "M2.7 10.3 L2.26 10.91 L2.02 11.63 L2.02 12.38 L2.26 13.1 L2.7 13.71 L10.29 21.3 L10.9 21.74 L11.62 21.98 L12.37 21.98 L13.09 21.74 L13.7 21.3 L21.29 13.71 L21.73 13.1 L21.97 12.38 L21.97 11.63 L21.73 10.91 L21.29 10.3 L13.7 2.71 L13.09 2.27 L12.37 2.03 L11.62 2.03 L10.9 2.27 L10.29 2.71 L2.7 10.3", "Arrow": "M7 7 L17 7 L17 17M7 17 L17 7", "Star": "M11.53 2.29 L11.62 2.16 L11.76 2.06 L11.92 2.01 L12.08 2.01 L12.24 2.06 L12.38 2.16 L12.47 2.29 L14.79 6.97 L15.18 7.53 L15.73 7.93 L16.38 8.13 L21.55 8.89 L21.71 8.94 L21.84 9.04 L21.94 9.17 L21.99 9.33 L21.99 9.5 L21.94 9.66 L21.84 9.79 L18.1 13.43 L17.7 13.98 L17.49 14.63 L17.49 15.31 L18.38 20.45 L18.38 20.62 L18.33 20.78 L18.23 20.92 L18.09 21.02 L17.93 21.07 L17.76 21.07 L17.6 21.01 L12.99 18.58 L12.34 18.37 L11.66 18.37 L11.01 18.58 L6.4 21.01 L6.24 21.06 L6.07 21.07 L5.91 21.01 L5.77 20.91 L5.67 20.78 L5.62 20.62 L5.63 20.45 L6.51 15.31 L6.51 14.63 L6.3 13.98 L5.9 13.43 L2.16 9.79 L2.06 9.66 L2 9.5 L2 9.33 L2.06 9.17 L2.16 9.04 L2.29 8.94 L2.45 8.89 L7.62 8.13 L8.27 7.93 L8.82 7.53 L9.22 6.97 L11.53 2.29", "Heart": "M2 9.5 L2.32 7.64 L3.25 6.01 L4.68 4.78 L6.44 4.1 L8.32 4.06 L10.11 4.66 L11.59 5.82 L11.74 5.93 L11.91 5.99 L12.09 5.99 L12.26 5.93 L12.41 5.82 L13.89 4.65 L15.68 4.05 L17.56 4.09 L19.33 4.76 L20.76 5.99 L21.68 7.64 L22 9.5 L21.98 9.92 L21.93 10.33 L21.85 10.73 L21.74 11.12 L21.61 11.49 L21.45 11.85 L21.26 12.2 L21.06 12.55 L20.84 12.88 L20.61 13.2 L20.36 13.52 L20.1 13.83 L19.83 14.13 L19.56 14.43 L19.28 14.72 L19 15 L13.51 20.31 L12.98 20.74 L12.35 20.97 L11.68 20.97 L11.04 20.75 L10.51 20.33 L5 15 L4.72 14.72 L4.44 14.43 L4.17 14.13 L3.9 13.83 L3.64 13.52 L3.39 13.21 L3.16 12.88 L2.94 12.55 L2.74 12.21 L2.55 11.86 L2.39 11.49 L2.26 11.12 L2.15 10.73 L2.07 10.34 L2.02 9.92 L2 9.5", "Cloud": "M17.5 19 L9 19 L6.83 18.65 L4.87 17.65 L3.32 16.08 L2.33 14.12 L2 11.94 L2.37 9.77 L3.39 7.82 L4.97 6.28 L6.94 5.31 L9.12 5 L11.29 5.38 L13.23 6.42 L14.76 8.02 L15.71 10 L17.5 10 L18.89 10.22 L20.14 10.86 L21.14 11.86 L21.78 13.11 L22 14.5 L21.78 15.89 L21.14 17.14 L20.14 18.14 L18.89 18.78 L17.5 19", "Snap": "M21 5 L20.93 5.52 L20.73 6 L20.41 6.41 L20 6.73 L19.52 6.93 L19 7 L18.48 6.93 L18 6.73 L17.59 6.41 L17.27 6 L17.07 5.52 L17 5 L17.07 4.48 L17.27 4 L17.59 3.59 L18 3.27 L18.48 3.07 L19 3 L19.52 3.07 L20 3.27 L20.41 3.59 L20.73 4 L20.93 4.48 L21 5M7 19 L6.93 19.52 L6.73 20 L6.41 20.41 L6 20.73 L5.52 20.93 L5 21 L4.48 20.93 L4 20.73 L3.59 20.41 L3.27 20 L3.07 19.52 L3 19 L3.07 18.48 L3.27 18 L3.59 17.59 L4 17.27 L4.48 17.07 L5 17 L5.52 17.07 L6 17.27 L6.41 17.59 L6.73 18 L6.93 18.48 L7 19M5 17 L5.59 13.29 L7.29 9.95 L9.95 7.29 L13.29 5.59 L17 5", "Eraser": "M21 21 L8 21 L7.23 20.85 L6.58 20.41 L2.59 16.41 L2.15 15.77 L2 15 L2.15 14.23 L2.59 13.59 L12.59 3.59 L13.09 3.22 L13.69 3.02 L14.31 3.02 L14.91 3.22 L15.41 3.59 L21.41 9.59 L21.85 10.23 L22 11 L21.85 11.77 L21.41 12.41 L12.83 21M5.08 11.09 L13.91 19.92", "Undo": "M9 14 L4 9 L9 4M4 9 L14.5 9 L16.2 9.27 L17.73 10.05 L18.95 11.27 L19.73 12.8 L20 14.5 L19.73 16.2 L18.95 17.73 L17.73 18.95 L16.2 19.73 L14.5 20 L11 20", "Redo": "M15 14 L20 9 L15 4M20 9 L9.5 9 L7.8 9.27 L6.27 10.05 L5.05 11.27 L4.27 12.8 L4 14.5 L4.27 16.2 L5.05 17.73 L6.27 18.95 L7.8 19.73 L9.5 20 L13 20", "Clear": "M10 11 L10 17M14 11 L14 17M19 6 L19 20 L18.9 20.62 L18.62 21.18 L18.18 21.62 L17.62 21.9 L17 22 L7 22 L6.38 21.9 L5.82 21.62 L5.38 21.18 L5.1 20.62 L5 20 L5 6M3 6 L21 6M8 6 L8 4 L8.1 3.38 L8.38 2.82 L8.82 2.38 L9.38 2.1 L10 2 L14 2 L14.62 2.1 L15.18 2.38 L15.62 2.82 L15.9 3.38 L16 4 L16 6", "Done": "M20 6 L9 17 L4 12", "Save": "M15.2 3 L15.96 3.16 L16.6 3.6 L20.4 7.4 L20.84 8.04 L21 8.8 L21 19 L20.9 19.62 L20.62 20.18 L20.18 20.62 L19.62 20.9 L19 21 L5 21 L4.38 20.9 L3.82 20.62 L3.38 20.18 L3.1 19.62 L3 19 L3 5 L3.1 4.38 L3.38 3.82 L3.82 3.38 L4.38 3.1 L5 3 L15.2 3M17 21 L17 14 L16.95 13.69 L16.81 13.41 L16.59 13.19 L16.31 13.05 L16 13 L8 13 L7.69 13.05 L7.41 13.19 L7.19 13.41 L7.05 13.69 L7 14 L7 21M7 3 L7 7 L7.05 7.31 L7.19 7.59 L7.41 7.81 L7.69 7.95 L8 8 L15 8", "Prev": "M15 18 L9 12 L15 6", "Next": "M9 18 L15 12 L9 6", "Up": "M5 12 L12 5 L19 12M12 19 L12 5", "Folder": "M20 20 L20.62 19.9 L21.18 19.62 L21.62 19.18 L21.9 18.62 L22 18 L22 8 L21.9 7.38 L21.62 6.82 L21.18 6.38 L20.62 6.1 L20 6 L12.1 6 L11.45 5.9 L10.86 5.58 L10.41 5.1 L9.6 3.9 L9.15 3.42 L8.58 3.11 L7.93 3 L4 3 L3.38 3.1 L2.82 3.38 L2.38 3.82 L2.1 4.38 L2 5 L2 18 L2.1 18.62 L2.38 19.18 L2.82 19.62 L3.38 19.9 L4 20 L20 20", "File": "M6 22 L5.38 21.9 L4.82 21.62 L4.38 21.18 L4.1 20.62 L4 20 L4 4 L4.1 3.38 L4.38 2.82 L4.82 2.38 L5.38 2.1 L6 2 L14 2 L14.92 2.18 L15.7 2.71 L19.29 6.29 L19.82 7.08 L20 8 L20 20 L19.9 20.62 L19.62 21.18 L19.18 21.62 L18.62 21.9 L18 22 L6 22M14 2 L14 7 L14.05 7.31 L14.19 7.59 L14.41 7.81 L14.69 7.95 L15 8 L20 8M10 9 L8 9M16 13 L8 13M16 17 L8 17", "Plus": "M5 12 L19 12M12 5 L12 19", "Shield": "M20 13 L19.96 13.91 L19.84 14.76 L19.65 15.56 L19.39 16.3 L19.06 17 L18.67 17.65 L18.23 18.25 L17.73 18.81 L17.18 19.32 L16.59 19.8 L15.96 20.24 L15.29 20.64 L14.59 21.01 L13.86 21.35 L13.11 21.66 L12.34 21.95 L12 22 L11.67 21.94 L10.9 21.66 L10.14 21.35 L9.41 21.01 L8.71 20.64 L8.04 20.24 L7.41 19.8 L6.82 19.32 L6.27 18.8 L5.77 18.25 L5.33 17.65 L4.94 17 L4.61 16.3 L4.35 15.56 L4.16 14.76 L4.04 13.91 L4 13 L4 6 L4.05 5.69 L4.19 5.41 L4.41 5.19 L4.69 5.05 L5 5 L5.38 4.99 L5.77 4.95 L6.17 4.88 L6.57 4.79 L6.98 4.67 L7.39 4.54 L7.81 4.38 L8.22 4.21 L8.62 4.02 L9.03 3.81 L9.43 3.58 L9.81 3.35 L10.19 3.1 L10.55 2.83 L10.9 2.56 L11.24 2.28 L11.6 2.07 L12 2 L12.4 2.07 L12.76 2.28 L13.1 2.56 L13.45 2.84 L13.81 3.1 L14.19 3.35 L14.58 3.59 L14.98 3.81 L15.38 4.02 L15.79 4.21 L16.2 4.39 L16.61 4.54 L17.02 4.68 L17.43 4.79 L17.83 4.88 L18.23 4.95 L18.62 4.99 L19 5 L19.31 5.05 L19.59 5.19 L19.81 5.41 L19.95 5.69 L20 6 L20 13M9 12 L11 14 L15 10", "Keyboard": "M10 8 L10.01 8M12 12 L12.01 12M14 8 L14.01 8M16 12 L16.01 12M18 8 L18.01 8M6 8 L6.01 8M7 16 L17 16M8 12 L8.01 12M20 4 L20.52 4.07 L21 4.27 L21.41 4.59 L21.73 5 L21.93 5.48 L22 6 L22 18 L21.93 18.52 L21.73 19 L21.41 19.41 L21 19.73 L20.52 19.93 L20 20 L4 20 L3.48 19.93 L3 19.73 L2.59 19.41 L2.27 19 L2.07 18.52 L2 18 L2 6 L2.07 5.48 L2.27 5 L2.59 4.59 L3 4.27 L3.48 4.07 L4 4 L20 4", "Backspace": "M10 5 L9.28 5.13 L8.66 5.52 L2.33 11.26 L2.12 11.52 L2.01 11.83 L2.01 12.16 L2.12 12.48 L2.33 12.74 L8.66 18.48 L9.28 18.87 L10 19 L20 19 L20.62 18.9 L21.18 18.62 L21.62 18.18 L21.9 17.62 L22 17 L22 7 L21.9 6.38 L21.62 5.82 L21.18 5.38 L20.62 5.1 L20 5 L10 5M12 9 L18 15M18 9 L12 15"};
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],root=document.documentElement;
+const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+$$('[data-i]').forEach(e=>e.innerHTML=icon(e.dataset.i));
+const store={get(){try{return localStorage.getItem('theme')}catch{return null}},set(v){try{localStorage.setItem('theme',v)}catch{}}};
 
-  function isChromium(){
-    var brands=navigator.userAgentData&&navigator.userAgentData.brands;
-    if(brands&&brands.some(function(b){return /Chromium/.test(b.brand);}))return true;
-    var ua=navigator.userAgent;
-    return /Chrome\/\d+/.test(ua)&&!/Firefox|FxiOS|EdgiOS|CriOS/.test(ua);
-  }
-  function reducedTransparency(){
-    return window.matchMedia('(prefers-reduced-transparency: reduce)').matches||
-      document.documentElement.hasAttribute('data-rt');
-  }
-  function supported(){
-    if(!isChromium())return false;
-    if(!window.CSS||!CSS.supports('backdrop-filter','url(#a)'))return false;
-    return !reducedTransparency();
-  }
-  function sourceOf(el){
-    var sel=el.getAttribute('data-refract-source');
-    if(!sel)return null;
-    try{return document.querySelector(sel);}catch(e){return null;}
-  }
-  function ensureDefs(){
-    if(defs)return defs;
-    var svg=document.createElementNS(SVG_NS,'svg');
-    svg.setAttribute('aria-hidden','true');
-    svg.setAttribute('width','0');svg.setAttribute('height','0');
-    svg.style.cssText='position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
-    defs=document.createElementNS(SVG_NS,'defs');
-    svg.appendChild(defs);
-    document.body.appendChild(svg);
-    return defs;
-  }
-  function roundedRectField(x,y,hw,hh,r){
-    var ax=Math.abs(x),ay=Math.abs(y);
-    var qx=ax-(hw-r),qy=ay-(hh-r);
-    var sx=x<0?-1:1,sy=y<0?-1:1;
-    var dist,nx,ny;
-    if(qx>0&&qy>0){
-      var len=Math.sqrt(qx*qx+qy*qy)||1;
-      dist=len-r;nx=(qx/len)*sx;ny=(qy/len)*sy;
-    }else if(qx>qy){dist=qx-r;nx=sx;ny=0;}
-    else{dist=qy-r;nx=0;ny=sy;}
-    return{d:dist,nx:nx,ny:ny};
-  }
-  function buildMap(w,h,radius,bezel,magnify){
-    var canvas=document.createElement('canvas');
-    canvas.width=w;canvas.height=h;
-    var ctx=canvas.getContext('2d');
-    var img=ctx.createImageData(w,h);
-    var data=img.data;
-    var hw=w/2,hh=h/2;
-    var maxMag=Math.max(1e-6,magnify);
-    for(var py=0;py<h;py++){
-      for(var px=0;px<w;px++){
-        var x=px+0.5-hw,y=py+0.5-hh;
-        var f=roundedRectField(x,y,hw,hh,radius);
-        var inside=-f.d;
-        var vx=0,vy=0;
-        if(inside<bezel&&inside>-1){
-          var t=1-Math.max(0,inside)/bezel;
-          var m=t*t*(3-2*t);
-          m=Math.pow(m,1.6);
-          vx=-f.nx*m;vy=-f.ny*m;
-        }
-        if(magnify>0){
-          vx-=(x/hw)*magnify/maxMag*0.25;
-          vy-=(y/hh)*magnify/maxMag*0.25;
-        }
-        var i=(py*w+px)*4;
-        data[i]=Math.round(128+Math.max(-1,Math.min(1,vx))*127);
-        data[i+1]=Math.round(128+Math.max(-1,Math.min(1,vy))*127);
-        data[i+2]=128;data[i+3]=255;
-      }
-    }
-    ctx.putImageData(img,0,0);
-    return canvas.toDataURL('image/png');
-  }
-  function readNumber(el,name,fallback){
-    var v=parseFloat(el.getAttribute(name));
-    return isFinite(v)?v:fallback;
-  }
-  function apply(el,mode){
-    var rect=el.getBoundingClientRect();
-    var w=Math.round(rect.width),h=Math.round(rect.height);
-    if(w<8||h<8)return;
-    var cs=getComputedStyle(el);
-    var radius=parseFloat(cs.borderTopLeftRadius)||0;
-    radius=Math.min(radius,w/2,h/2);
-    var strength=Math.max(0,Math.min(2,readNumber(el,'data-refract',1)||1));
-    var bezel=readNumber(el,'data-refract-bezel',Math.max(8,Math.min(20,radius*0.5||12)));
-    bezel=Math.min(bezel,Math.min(w,h)*0.32);
-    var isClear=el.classList.contains('glass-clear');
-    var blur=readNumber(el,'data-refract-blur',isClear?0.5:10);
-    var dispersion=Math.max(0,Math.min(0.2,readNumber(el,'data-refract-dispersion',0.04)));
-    var magnify=readNumber(el,'data-refract-magnify',0);
-    var scale=Math.round(bezel*1.2*strength);
-    var key=[mode,w,h,radius,bezel,scale,blur,magnify,dispersion].join('|');
-    var state=observed.get(el);
-    if(state&&state.key===key)return;
-    if(state&&state.mode!==mode){remove(el);state=null;}
-    var id=state?state.id:'lg-refract-'+(++count);
-    var old=document.getElementById(id);
-    if(old)old.remove();
-    var filter=document.createElementNS(SVG_NS,'filter');
-    filter.setAttribute('id',id);
-    filter.setAttribute('x','0');filter.setAttribute('y','0');
-    filter.setAttribute('width',String(w));filter.setAttribute('height',String(h));
-    filter.setAttribute('filterUnits','userSpaceOnUse');
-    filter.setAttribute('color-interpolation-filters','sRGB');
-    function node(tag,attrs){
-      var n=document.createElementNS(SVG_NS,tag);
-      Object.keys(attrs).forEach(function(k){n.setAttribute(k,String(attrs[k]));});
-      filter.appendChild(n);
-      return n;
-    }
-    node('feImage',{href:buildMap(w,h,radius,bezel,magnify),x:0,y:0,width:w,height:h,preserveAspectRatio:'none',result:'raw'});
-    node('feGaussianBlur',{in:'raw',stdDeviation:Math.max(1.5,bezel*0.25).toFixed(1),result:'map'});
-    if(dispersion>0){
-      var channels=[
-        {c:'r',s:scale,m:'1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0'},
-        {c:'g',s:scale*(1-dispersion),m:'0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0'},
-        {c:'b',s:scale*(1-2*dispersion),m:'0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0'}
-      ];
-      channels.forEach(function(ch){
-        node('feDisplacementMap',{in:'SourceGraphic',in2:'map',scale:ch.s.toFixed(2),xChannelSelector:'R',yChannelSelector:'G',result:'d'+ch.c});
-        node('feColorMatrix',{in:'d'+ch.c,type:'matrix',values:ch.m,result:ch.c});
-      });
-      node('feComposite',{in:'r',in2:'g',operator:'arithmetic',k1:0,k2:1,k3:1,k4:0,result:'rg'});
-      node('feComposite',{in:'rg',in2:'b',operator:'arithmetic',k1:0,k2:1,k3:1,k4:0});
-    }else{
-      node('feDisplacementMap',{in:'SourceGraphic',in2:'map',scale:scale,xChannelSelector:'R',yChannelSelector:'G'});
-    }
-    ensureDefs().appendChild(filter);
-    var value='url(#'+id+') blur('+blur+'px) saturate(170%)';
-    var next={key:key,id:id,mode:mode};
-    if(mode==='backdrop'){
-      el.style.setProperty('backdrop-filter',value);
-      el.style.setProperty('-webkit-backdrop-filter',value);
-    }else{
-      next.mirror=state&&state.mirror?state.mirror:buildMirror(el);
-      next.mirror.bend.style.filter=value;
-    }
-    el.classList.add('is-refracting');
-    observed.set(el,next);
-    if(mode==='mirror'){mirrors.add(el);startSync();}
-  }
-  var mirrors=new Set();
-  var syncing=false;
-  function buildMirror(el){
-    var src=sourceOf(el);
-    var box=document.createElement('div');
-    box.className='lg-refract-mirror';
-    box.setAttribute('aria-hidden','true');
-    var bend=document.createElement('div');
-    bend.className='lg-refract-bend';
-    box.appendChild(bend);
-    var copy=src.cloneNode(true);
-    copy.removeAttribute('id');
-    copy.querySelectorAll('[id]').forEach(function(n){n.removeAttribute('id');});
-    copy.querySelectorAll('[data-refract]').forEach(function(n){n.remove();});
-    copy.querySelectorAll('a,button,input,select,textarea,[tabindex]').forEach(function(n){
-      n.setAttribute('tabindex','-1');
-    });
-    copy.setAttribute('inert','');
-    var cs=getComputedStyle(src);
-    copy.style.position='absolute';
-    copy.style.margin='0';
-    copy.style.boxSizing='border-box';
-    copy.style.color=cs.color;
-    copy.style.font=cs.font;
-    bend.appendChild(copy);
-    var tint=document.createElement('div');
-    tint.className='lg-refract-tint';
-    tint.setAttribute('aria-hidden','true');
-    el.insertBefore(tint,el.firstChild);
-    el.insertBefore(box,el.firstChild);
-    el.style.setProperty('background-color','transparent');
-    el.style.setProperty('background-image','none');
-    el.style.setProperty('backdrop-filter','none');
-    el.style.setProperty('-webkit-backdrop-filter','none');
-    var m={box:box,bend:bend,copy:copy,tint:tint,src:src,x:NaN,y:NaN,w:NaN,h:NaN};
-    syncMirror(el,m);
-    return m;
-  }
-  function syncMirror(el,m){
-    var a=el.getBoundingClientRect();
-    var b=m.src.getBoundingClientRect();
-    var cl=el.clientLeft,ct=el.clientTop;
-    var x=b.left-a.left-cl,y=b.top-a.top-ct;
-    if(x!==m.x||y!==m.y){
-      m.copy.style.transform='translate('+x+'px,'+y+'px)';
-      m.x=x;m.y=y;
-    }
-    if(b.width!==m.w||b.height!==m.h){
-      m.copy.style.left='0';
-      m.copy.style.top='0';
-      m.copy.style.width=b.width+'px';
-      m.copy.style.height=b.height+'px';
-      m.w=b.width;m.h=b.height;
-    }
-  }
-  function startSync(){
-    if(syncing)return;
-    syncing=true;
-    (function frame(){
-      if(!mirrors.size){syncing=false;return;}
-      mirrors.forEach(function(el){
-        var st=observed.get(el);
-        if(st&&st.mirror)syncMirror(el,st.mirror);
-      });
-      requestAnimationFrame(frame);
-    })();
-  }
-  function remove(el){
-    var state=observed.get(el);
-    if(!state)return;
-    var f=document.getElementById(state.id);
-    if(f)f.remove();
-    if(state.mirror){
-      state.mirror.box.remove();
-      state.mirror.tint.remove();
-      el.style.removeProperty('background-color');
-      el.style.removeProperty('background-image');
-      mirrors.delete(el);
-    }
-    el.style.removeProperty('backdrop-filter');
-    el.style.removeProperty('-webkit-backdrop-filter');
-    el.classList.remove('is-refracting');
-    observed.delete(el);
-  }
-  function modeFor(el){
-    if(reducedTransparency())return null;
-    if(supported())return 'backdrop';
-    if(sourceOf(el))return 'mirror';
-    return null;
-  }
-  var ro=typeof ResizeObserver==='function'
-    ?new ResizeObserver(function(entries){
-        entries.forEach(function(e){
-          var m=modeFor(e.target);
-          if(m)apply(e.target,m);
-        });
-      })
-    :null;
-  function refresh(){
-    var els=document.querySelectorAll('[data-refract]');
-    var any=false;
-    els.forEach(function(el){
-      var mode=modeFor(el);
-      if(mode){
-        apply(el,mode);
-        any=true;
-        if(ro)ro.observe(el);
-      }else{
-        remove(el);
-        if(ro)ro.unobserve(el);
-      }
-    });
-    document.documentElement.classList.toggle('refraction-on',any);
-  }
-  window.LiquidGlassRefraction={refresh:refresh,supported:supported};
-  function start(){
-    refresh();
-    var mq=window.matchMedia('(prefers-reduced-transparency: reduce)');
-    if(mq.addEventListener)mq.addEventListener('change',refresh);
-    if(document.fonts&&document.fonts.ready)document.fonts.ready.then(refresh);
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);
-  else start();
-})();
+/* themes */
+const THEMES=['light','dark','sepia','midnight'];
+function theme(t){root.dataset.theme=t;store.set(t);$$('.th').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));draw()}
+$$('.th').forEach(b=>b.onclick=()=>theme(b.dataset.t));
+$('#themeBtn').onclick=()=>theme(THEMES[(THEMES.indexOf(root.dataset.theme)+1)%4]);
 
-/* ============================================================================
-   Site behaviour
-   ========================================================================== */
-(function(){
-  'use strict';
+/* touch glow: glass lights from under the finger */
+addEventListener('pointerdown',e=>{const g=e.target.closest('.g');if(!g||root.classList.contains('still'))return;
+ const r=g.getBoundingClientRect();g.style.setProperty('--mx',e.clientX-r.left+'px');g.style.setProperty('--my',e.clientY-r.top+'px');g.style.setProperty('--glow',.45);
+ addEventListener('pointerup',()=>g.style.removeProperty('--glow'),{once:true})});
 
-  /* header shadow on scroll */
-  var header=document.getElementById('top');
-  addEventListener('scroll',function(){
-    header.classList.toggle('scrolled',scrollY>10);
-  },{passive:true});
+/* lensing: the rim band samples from further inward, as in glass.wgsl.
+   Only Chromium accepts an SVG filter in backdrop-filter; others keep the frost. */
+if(navigator.userAgentData?.brands.some(b=>b.brand==='Chromium')){
+ const NS='http://www.w3.org/2000/svg';
+ $$('[data-lens]').forEach((el,i)=>{
+  const make=()=>{
+   const w=el.offsetWidth,h=el.offsetHeight;if(!w||!h)return;
+   const rad=Math.min(parseFloat(getComputedStyle(el).borderRadius)>w/3&&el.matches('.badge')?w/2:parseFloat(getComputedStyle(el).borderRadius)||22,w/2,h/2);
+   const edge=Math.min(Math.max(rad*.5,8),20,Math.min(w,h)/3),amp=14;
+   const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),img=x.createImageData(w,h);
+   for(let py=0;py<h;py++)for(let px=0;px<w;px++){
+    const dx=px+.5-w/2,dy=py+.5-h/2,qx=Math.abs(dx)-(w/2-rad),qy=Math.abs(dy)-(h/2-rad);
+    const d=Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-rad;
+    let nx,ny;if(qx>0&&qy>0){const l=Math.hypot(qx,qy);nx=qx/l;ny=qy/l}else if(qx>qy){nx=1;ny=0}else{nx=0;ny=1}
+    const t=Math.min(Math.max(1-Math.max(-d,0)/edge,0),1),lens=Math.pow(t*t*(3-2*t),1.6),o=(py*w+px)*4;
+    img.data[o]=128-Math.sign(dx)*nx*lens*127;img.data[o+1]=128-Math.sign(dy)*ny*lens*127;img.data[o+2]=128;img.data[o+3]=255}
+   x.putImageData(img,0,0);
+   let f=document.getElementById('lens'+i);if(!f){f=document.createElementNS(NS,'filter');f.id='lens'+i;f.setAttribute('color-interpolation-filters','sRGB');$('#defs').append(f)}
+   f.innerHTML=`<feImage x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="m" href="${c.toDataURL()}"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${amp*2}" xChannelSelector="R" yChannelSelector="G"/>`;
+   el.style.backdropFilter=`url(#lens${i}) blur(var(--blur)) saturate(1.7)`};
+  new ResizeObserver(make).observe(el)});
+}
 
-  /* reveal on scroll */
-  var io=new IntersectionObserver(function(entries){
-    entries.forEach(function(e){
-      if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}
-    });
-  },{threshold:.12});
-  document.querySelectorAll('.reveal').forEach(function(el){io.observe(el);});
+/* demo board */
+const cv=$('#board'),cx=cv.getContext('2d');
+const PALETTE=['#000000','#dc2626','#f97316','#facc15','#16a34a','#2563eb','#9333ea','#787878'];
+let tool='Pen',color='#dc2626',size=1,zoom=1,strokes=[],redo=[],cur=null,pdf=false,page=1;
+function draw(){
+ const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;if(!r.width)return;
+ if(cv.width!==Math.round(r.width*d)||cv.height!==Math.round(r.height*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
+ const st=getComputedStyle(root),v=n=>st.getPropertyValue(n).trim();
+ cx.setTransform(d,0,0,d,0,0);cx.fillStyle=v('--canvas');cx.fillRect(0,0,r.width,r.height);
+ cx.save();cx.scale(zoom,zoom);
+ const W=r.width/zoom,H=r.height/zoom;
+ if(pdf){const w=Math.min(420,W-32),x=(W-w)/2;cx.fillStyle=v('--paper');cx.shadowColor='rgba(0,0,0,.2)';cx.shadowBlur=14;cx.fillRect(x,72,w,w*1.41);cx.shadowBlur=0;
+  cx.fillStyle='#21201C';cx.font='600 20px Outfit,sans-serif';cx.textAlign='left';cx.fillText(`Waves · page ${page}`,x+24,120);
+  cx.fillStyle='#cfccc4';for(let i=0;i<14;i++)cx.fillRect(x+24,144+i*26,(w-48)*[1,.92,.97,.7][i%4],8)}
+ else{const dark=['dark','midnight'].includes(root.dataset.theme);cx.fillStyle=dark?'rgba(255,255,255,.12)':'rgba(0,0,0,.14)';
+  for(let y=24;y<H;y+=48)for(let x=24;x<W;x+=48){cx.beginPath();cx.arc(x,y,1.2,0,7);cx.fill()}}
+ [...strokes,cur].forEach(s=>s&&paint(s));
+ cx.restore();
+}
+function paint(s){
+ const p=s.p,a=p[0],b=p[p.length-1];cx.save();
+ cx.strokeStyle=s.c;cx.lineCap=cx.lineJoin='round';cx.lineWidth=[2,4,8][s.s]*(s.t==='Marker'?2.2:s.t==='Highlighter'?5:1);
+ if(s.t==='Highlighter')cx.globalAlpha=.35;cx.beginPath();
+ const x=Math.min(a[0],b[0]),y=Math.min(a[1],b[1]),w=Math.abs(b[0]-a[0]),h=Math.abs(b[1]-a[1]),mx=x+w/2,my=y+h/2;
+ const poly=q=>{q.forEach((pt,i)=>i?cx.lineTo(...pt):cx.moveTo(...pt));cx.closePath()};
+ if(s.t==='Line'){cx.moveTo(...a);cx.lineTo(...b)}
+ else if(s.t==='Arrow'){const g=Math.atan2(b[1]-a[1],b[0]-a[0]);cx.moveTo(...a);cx.lineTo(...b);for(const k of[-.5,.5]){cx.moveTo(...b);cx.lineTo(b[0]-16*Math.cos(g+k),b[1]-16*Math.sin(g+k))}}
+ else if(s.t==='Rectangle')cx.rect(x,y,w,h);
+ else if(s.t==='Circle')cx.arc(mx,my,Math.max(w,h)/2,0,7);
+ else if(s.t==='Triangle')poly([[mx,y],[x+w,y+h],[x,y+h]]);
+ else if(s.t==='Diamond')poly([[mx,y],[x+w,my],[mx,y+h],[x,my]]);
+ else if(['Star','Heart','Cloud'].includes(s.t)){const m=new DOMMatrix().translate(x,y).scale(Math.max(w,1)/24,Math.max(h,1)/24),q=new Path2D();q.addPath(new Path2D(ICONS[s.t]),m);cx.stroke(q);cx.restore();return}
+ else{cx.moveTo(...a);p.forEach(pt=>cx.lineTo(...pt))}
+ cx.stroke();cx.restore();
+}
+const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/zoom,(e.clientY-r.top)/zoom]};
+const history=()=>{$('#undo').disabled=!strokes.length;$('#redo').disabled=!redo.length;$('#hint').hidden=!!strokes.length||pdf};
+cv.onpointerdown=e=>{closeCards();$('#pad').hidden=true;cv.setPointerCapture(e.pointerId);
+ if(tool==='Eraser'){cur={erase:true,p:[]};erase(pos(e));return}
+ cur={t:tool,c:color,s:size,p:[pos(e)]};$('#hint').hidden=true;draw()};
+cv.onpointermove=e=>{if(!cur)return;if(cur.erase)return erase(pos(e));cur.p.push(pos(e));draw()};
+cv.onpointerup=cv.onpointercancel=()=>{if(cur&&!cur.erase){strokes.push(cur);redo=[]}cur=null;history();draw()};
+function erase([x,y]){const n=strokes.length;strokes=strokes.filter(s=>{
+ if(!['Pen','Marker','Highlighter'].includes(s.t)){const a=s.p[0],b=s.p.at(-1);return !(x>Math.min(a[0],b[0])-10&&x<Math.max(a[0],b[0])+10&&y>Math.min(a[1],b[1])-10&&y<Math.max(a[1],b[1])+10)}
+ return !s.p.some(q=>Math.hypot(q[0]-x,q[1]-y)<16)});if(n!==strokes.length){redo=[];history();draw()}}
+$('#undo').onclick=()=>{if(strokes.length)redo.push(strokes.pop());history();draw()};
+$('#redo').onclick=()=>{if(redo.length)strokes.push(redo.pop());history();draw()};
+new ResizeObserver(draw).observe(cv);
 
-  /* count-up stats */
-  var cio=new IntersectionObserver(function(entries){
-    entries.forEach(function(e){
-      if(!e.isIntersecting)return;
-      cio.unobserve(e.target);
-      var el=e.target;
-      var target=parseInt(el.getAttribute('data-count'),10);
-      var prefix=el.getAttribute('data-prefix')||'';
-      var suffix=el.getAttribute('data-suffix')||'';
-      var t0=null;
-      function step(ts){
-        if(!t0)t0=ts;
-        var p=Math.min(1,(ts-t0)/900);
-        var eased=1-Math.pow(1-p,3);
-        el.textContent=prefix+Math.round(target*eased)+suffix;
-        if(p<1)requestAnimationFrame(step);
-      }
-      requestAnimationFrame(step);
-    });
-  },{threshold:.6});
-  document.querySelectorAll('[data-count]').forEach(function(el){cio.observe(el);});
+/* ink card */
+function chips(){
+ const mk=(box,list)=>{const el=$(box);el.innerHTML='';list.forEach(t=>{const b=document.createElement('button');b.className='b'+(t===tool?' on':'');b.innerHTML=icon(t);b.title=b.ariaLabel=t;b.onclick=()=>{tool=t;chips()};el.append(b)})};
+ mk('#draw',['Pen','Marker','Highlighter','Eraser']);mk('#shapes',['Line','Arrow','Rectangle','Circle','Triangle','Diamond','Star','Heart','Cloud']);
+ $('#colors').innerHTML='';PALETTE.forEach(c=>{const b=document.createElement('button');b.className='sw'+(c===color?' on':'');b.style.background=c;b.ariaLabel='Colour '+c;b.onclick=()=>{color=c;chips()};$('#colors').append(b)});
+ $('#sizes').innerHTML='';[6,11,18].forEach((n,i)=>{const b=document.createElement('button');b.className='b'+(i===size?' on':'');b.ariaLabel=['Small','Medium','Large'][i];b.innerHTML=`<span class="dot" style="width:${n}px;height:${n}px"></span>`;b.onclick=()=>{size=i;chips()};$('#sizes').append(b)});
+ $('#app').style.setProperty('--ink',color);
+}
+chips();
+function closeCards(){$('#zoomCard').hidden=$('#moreCard').hidden=true}
+const toggle=id=>{const el=$(id),was=el.hidden;closeCards();el.hidden=!was};
+$('#zoomv').onclick=()=>toggle('#zoomCard');$('#more').onclick=()=>toggle('#moreCard');
+$('#penBtn').onclick=()=>{$('#inkCard').hidden=!$('#inkCard').hidden;$('#pad').hidden=true};
+$('#done').onclick=()=>$('#inkCard').hidden=true;
+$$('[data-z]').forEach(b=>b.onclick=()=>{const k=b.dataset.z,r=cv.getBoundingClientRect(),w=Math.min(420,r.width-32),wide=(r.width-32)/w;
+ if(k.length>3&&k!=='one'&&!pdf)surface(true);
+ zoom=k==='one'?1:k==='width'?wide:k==='page'?Math.min(wide,(r.height-16)/(72+w*1.41)):zoom*(k==='in'?1.25:.8);
+ zoom=Math.min(6,Math.max(.1,zoom));$('#zoomv').textContent=Math.round(zoom*100)+'%';draw()});
+function surface(p){pdf=p;$$('[data-s]').forEach(b=>b.classList.toggle('on',(b.dataset.s==='pdf')===p));strokes=[];redo=[];history();draw()}
+$$('[data-s]').forEach(b=>b.onclick=()=>surface(b.dataset.s==='pdf'));
+$('#bOpen').onclick=()=>{closeCards();surface(true)};
+$('#bFind').onclick=()=>$('#arabic').scrollIntoView();
+$$('[data-a]').forEach(c=>c.onchange=()=>root.classList.toggle(c.dataset.a,c.checked));
 
-  /* showcase themes */
-  var themes={
-    paper:   {'--m-canvas':'#EBE9E4','--m-bar':'#FAF9F7','--m-hair':'#E3DFD7','--m-text':'#21201C','--m-muted':'#8A8378','--m-paper':'#FFFFFF','--m-panel':'#F6F4EF','--m-accent':'#C13A2B','--m-onacc':'#FFFFFF','--m-dial':'#F2EFE9'},
-    board:   {'--m-canvas':'#0F2E35','--m-bar':'#153B44','--m-hair':'#1E4A55','--m-text':'#E8F4F6','--m-muted':'#7FA6AE','--m-paper':'#F4FBFC','--m-panel':'#12333B','--m-accent':'#F5B83D','--m-onacc':'#153B44','--m-dial':'#1A4650'},
-    sepia:   {'--m-canvas':'#E7DCC8','--m-bar':'#EFE6D3','--m-hair':'#D9CBAF','--m-text':'#4A3F2E','--m-muted':'#97876C','--m-paper':'#FBF5E8','--m-panel':'#F1E8D5','--m-accent':'#B3541E','--m-onacc':'#FFFFFF','--m-dial':'#E9DEC6'},
-    midnight:{'--m-canvas':'#10141C','--m-bar':'#181F2D','--m-hair':'#232D40','--m-text':'#DCE4F2','--m-muted':'#6B7A94','--m-paper':'#E8EDF5','--m-panel':'#151C29','--m-accent':'#5B8DEF','--m-onacc':'#FFFFFF','--m-dial':'#1D2637'}
-  };
-  var app=document.getElementById('app');
-  document.querySelectorAll('.tcard').forEach(function(btn){
-    btn.addEventListener('click',function(){
-      document.querySelectorAll('.tcard').forEach(function(b){b.classList.remove('active');});
-      btn.classList.add('active');
-      var t=themes[btn.getAttribute('data-theme')];
-      Object.keys(t).forEach(function(k){app.style.setProperty(k,t[k]);});
-    });
-  });
+/* page dial and keypad */
+let typed='';
+const pad=$('#pad'),out=document.createElement('output');pad.append(out);
+['1','2','3','4','5','6','7','8','9','⌫','0','Go'].forEach(k=>{const b=document.createElement('button');b.textContent=k;b.onclick=()=>{
+ if(k==='Go'){const n=+typed;if(n>=1&&n<=24){page=n;$('#dial').innerHTML=`${n} <span>/ 24</span>`;pad.hidden=true;surface(true)}else{typed='';out.textContent='1 to 24'}return}
+ typed=k==='⌫'?typed.slice(0,-1):(typed+k).slice(0,2);out.textContent=typed||'Page'};pad.append(b)});
+$('#dial').onclick=()=>{pad.hidden=!pad.hidden;typed='';out.textContent='Page';$('#inkCard').hidden=true};
 
-  /* typing demos — Latin only */
-  function typeLoop(el,words,speed,pause){
-    if(!el)return;
-    var wi=0,ci=0,del=false;
-    function tick(){
-      var word=words[wi];
-      if(!del){
-        ci++;
-        el.textContent=word.slice(0,ci);
-        if(ci===word.length){del=true;setTimeout(tick,pause);return;}
-        setTimeout(tick,speed);
-      }else{
-        ci--;
-        el.textContent=word.slice(0,ci);
-        if(ci===0){del=false;wi=(wi+1)%words.length;setTimeout(tick,350);return;}
-        setTimeout(tick,speed/2);
-      }
-    }
-    tick();
-  }
-  typeLoop(document.getElementById('typed-find'),['waves','energy','photons','circuits'],110,1600);
-  typeLoop(document.getElementById('typed-ar'),['kitab','book','2024'],140,1800);
+/* Arabic-aware find */
+function fold(s){let t='',map=[];[...s].forEach((ch,i)=>{for(let c of ch.normalize('NFKD').toLowerCase()){
+ if(/[\u064B-\u065F\u0670\u0640\u0300-\u036F]/.test(c))continue;const n=c.charCodeAt(0);if(n>=0x660&&n<=0x669)c=String(n-0x660);t+=c;map.push(i)}});return{t,map}}
+const lines=$$('#hits li').map(li=>[li,li.textContent]);
+function find(){const q=fold($('#q').value.trim()).t;lines.forEach(([li,s])=>{const f=fold(s),at=q?f.t.indexOf(q):-1;li.textContent=s;li.classList.toggle('miss',!!q&&at<0);
+ if(at<0)return;const ch=[...s],from=f.map[at];let to=f.map[at+q.length-1]+1;while(to<ch.length&&!fold(ch[to]).t)to++;
+ const m=document.createElement('mark');m.textContent=ch.slice(from,to).join('');li.replaceChildren(ch.slice(0,from).join(''),m,ch.slice(to).join(''))})}
+$('#q').oninput=find;$$('.words button').forEach(b=>b.onclick=()=>{$('#q').value=b.textContent;find()});find();
 
-  /* Arabic sample: static joined word (typed Arabic breaks joining in some
-     browsers, which is why the app ships an embedded font and BiDi matcher) */
-  var arDemo=document.getElementById('ar-demo');
-  if(arDemo)arDemo.textContent='كتاب';
-
-  /* GitHub star count */
-  fetch('https://api.github.com/repos/Disortion/butterpdf')
-    .then(function(r){return r.json();})
-    .then(function(d){
-      if(typeof d.stargazers_count==='number'){
-        var n=d.stargazers_count.toLocaleString();
-        var a=document.getElementById('star-count-nav');
-        var b=document.getElementById('star-count-cta');
-        if(a)a.textContent=n;
-        if(b)b.textContent=n;
-      }
-    })
-    .catch(function(){});
-
-  /* page dial: gentle increment to feel alive */
-  var dial=document.getElementById('dial-num');
-  if(dial){
-    var p=1;
-    setInterval(function(){
-      p=p>=24?1:p+1;
-      dial.textContent=p;
-    },2600);
-  }
-})();
+theme(THEMES.includes(store.get())?store.get():matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
+const get=u=>fetch('https://api.github.com/repos/Disortion/butterpdf'+u).then(r=>r.ok?r.json():Promise.reject());
+get('').then(d=>$('#stars').textContent='· '+d.stargazers_count).catch(()=>{});
+get('/releases/latest').then(d=>$('#ver').textContent=d.tag_name).catch(()=>{});
 </script>
 </body>
 </html>
